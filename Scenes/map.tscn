@@ -1,3 +1,12 @@
 [gd_scene format=3 uid="uid://b7jv7mdsr1dt2"]
 
+[ext_resource type="Script" uid="uid://dvxdyqnjejxju" path="res://Scenes/map.gd" id="1_ci6au"]
+
 [node name="Map" type="Node3D" unique_id=1569723720]
+script = ExtResource("1_ci6au")
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=1674072408]
+transform = Transform3D(1, 0, 0, 0, 0.9472909, 0.32037473, 0, -0.32037473, 0.9472909, 0, 5.1271987, 1.2590234)
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=1042182745]
+transform = Transform3D(1, 0, 0, 0, 0.710421, 0.7037769, 0, -0.7037769, 0.710421, 0, 0, 0)
