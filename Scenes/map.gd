@@ -3,12 +3,12 @@ extends Node3D
 
 signal city_generated
 
-@export_group("Generación al iniciar")
+@export_group("Inicio de partida")
 @export var generate_on_ready: bool = true
 @export var random_seed_each_run: bool = false
-@export var player_spawn_path: NodePath # Opcional: un Marker3D o el nodo del coche
+@export var player_spawn_path: NodePath
 
-@export_group("Escala Vial (metros)")
+@export_group("Dimensiones viales (metros)")
 @export var cols: int = 8
 @export var rows: int = 8
 @export var block_size: float = 130.0
@@ -17,7 +17,7 @@ signal city_generated
 @export var avenue_every: int = 3
 @export var sidewalk_height: float = 0.10
 
-@export_group("Variación y Visibilidad")
+@export_group("Variación y rendimiento")
 @export var seed_value: int = 42069
 @export_range(0.0, 0.5) var open_lot_chance: float = 0.18
 @export var building_scenes: Array[PackedScene] = []
@@ -77,7 +77,6 @@ func build_city() -> void:
 	city_generated.emit()
 
 func get_start_road_position() -> Vector3:
-	# Coloca el coche en una recta cómoda en el carril derecho al inicio
 	var start_z := base_road_width * 0.25
 	var start_x := base_road_width + 12.0
 	return Vector3(start_x, 0.6, start_z)
@@ -88,7 +87,7 @@ func _place_player_at_start() -> void:
 	var target := get_node_or_null(player_spawn_path)
 	if target is Node3D:
 		target.global_position = get_start_road_position()
-		target.rotation.y = -PI * 0.5 # Mirando hacia +X en Godot
+		target.rotation.y = -PI * 0.5
 
 func _clear_previous() -> void:
 	for child in get_children():
@@ -153,7 +152,7 @@ func _build_block(parent: Node3D, center: Vector3, col: int, row: int) -> void:
 	curb_mesh.size = Vector3(block_size, sidewalk_height, block_size)
 	curb.mesh = curb_mesh
 	var curb_mat := StandardMaterial3D.new()
-	curb_mat.albedo_color = Color(0.46, 0.47, 0.50)
+	curb_mat.albedo_color = Color(0.703, 0.221, 0.738, 1.0)
 	curb.material_override = curb_mat
 	curb.position.y = sidewalk_height * 0.5
 	curb.create_trimesh_collision()
