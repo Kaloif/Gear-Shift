@@ -8,27 +8,31 @@
 
 config_version=5
 
+[animation]
+
+compatibility/default_parent_skeleton_in_mesh_instance_3d=true
+
 [application]
 
-config/name="GearShift"
-run/main_scene="res://Scenes/node_3d.tscn"
+config/name="SHIFT TAXI - Infinite Shift"
+run/main_scene="res://Scenes/main/Main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [display]
 
-window/stretch/mode="canvas_items"
-window/stretch/aspect="expand"
-
-[filesystem]
-
-import/blender/enabled=false
-
-[physics]
-
-3d/physics_engine="Jolt Physics"
+window/size/viewport_width=640
+window/size/viewport_height=360
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="viewport"
+window/stretch/scale_mode="integer"
 
 [rendering]
 
-rendering_device/driver.windows="d3d12"
+textures/canvas_textures/default_texture_filter=0
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+textures/default_filters/use_nearest_mipmap_filter=true
+environment/defaults/default_clear_color=Color(0.55, 0.65, 0.69, 1)
+2d/snap/snap_2d_transforms_to_pixel=true
+2d/snap/snap_2d_vertices_to_pixel=true

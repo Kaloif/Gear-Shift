@@ -1,0 +1,15 @@
+[gd_scene format=3 uid="uid://yt4omc3oagsi"]
+
+[ext_resource type="ArrayMesh" uid="uid://c1cgra880owkd" path="res://Sprites/objects/Building2_Large.obj" id="1_n6ldc"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_jo26l"]
+size = Vector3(5.6452637, 5.684387, 2.144043)
+
+[node name="Building2" type="StaticBody3D" unique_id=1181949020]
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=1225937373]
+mesh = ExtResource("1_n6ldc")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=786743478]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.009887695, 2.8911438, -0.01977539)
+shape = SubResource("BoxShape3D_jo26l")

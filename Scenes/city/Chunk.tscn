@@ -1,0 +1,14 @@
+[gd_scene format=3 uid="uid://deib4icgjkv6k"]
+
+[ext_resource type="Script" uid="uid://dqqco22u6dgxe" path="res://Scripts/city/chunk.gd" id="1_ha2kx"]
+[ext_resource type="PackedScene" uid="uid://dy0setvyt4l5n" path="res://Scenes/city/Block.tscn" id="2_28o1j"]
+[ext_resource type="PackedScene" uid="uid://cdsmxai4ykwce" path="res://Scenes/city/Road.tscn" id="3_mbr78"]
+
+[node name="Chunk" type="Node3D" unique_id=1641272356]
+script = ExtResource("1_ha2kx")
+block_scene = ExtResource("2_28o1j")
+road_scene = ExtResource("3_mbr78")
+
+[node name="Blocks" type="Node3D" parent="." unique_id=1313327484]
+
+[node name="Roads" type="Node3D" parent="." unique_id=1511628587]

@@ -1,0 +1,17 @@
+[gd_scene format=3 uid="uid://cdsmxai4ykwce"]
+
+[ext_resource type="Texture2D" uid="uid://bx2lmj173sw8" path="res://Sprites/textures/Roadsprite.jpg" id="1_n1din"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_7e8l2"]
+size = Vector3(9, 0.1, 30)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5mibd"]
+albedo_texture = ExtResource("1_n1din")
+texture_filter = 2
+uv1_scale = Vector3(10, 10, 30)
+
+[node name="Road" type="Node3D" unique_id=75784459]
+
+[node name="RoadSurface" type="MeshInstance3D" parent="." unique_id=320654636]
+mesh = SubResource("BoxMesh_7e8l2")
+surface_material_override/0 = SubResource("StandardMaterial3D_5mibd")

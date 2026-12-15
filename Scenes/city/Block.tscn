@@ -1,0 +1,41 @@
+[gd_scene format=3 uid="uid://dy0setvyt4l5n"]
+
+[ext_resource type="Script" uid="uid://grvot5ijxsb1" path="res://Scripts/city/block.gd" id="1_babi1"]
+[ext_resource type="PackedScene" uid="uid://kyexps8eklim" path="res://Scenes/city/buildings/Building1.tscn" id="2_7nw7e"]
+[ext_resource type="PackedScene" uid="uid://bu6ys3oaw8frv" path="res://Scenes/city/Tree.tscn" id="3_2fmrq"]
+[ext_resource type="PackedScene" uid="uid://yt4omc3oagsi" path="res://Scenes/city/buildings/Building2.tscn" id="3_h2jfu"]
+[ext_resource type="Texture2D" uid="uid://n4np4lneotmg" path="res://Sprites/textures/pavements_sprite.jpg" id="4_2fmrq"]
+[ext_resource type="PackedScene" uid="uid://bn2mgte73nwng" path="res://Scenes/city/buildings/Building3.tscn" id="4_q0hj0"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_jo26l"]
+size = Vector3(20.4, 0.18, 20.4)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_m7vog"]
+albedo_texture = ExtResource("4_2fmrq")
+texture_filter = 2
+uv1_scale = Vector3(100, 100, 100)
+
+[node name="Block" type="Node3D" unique_id=1161201161]
+script = ExtResource("1_babi1")
+building_scenes = Array[PackedScene]([ExtResource("2_7nw7e"), ExtResource("3_h2jfu"), ExtResource("4_q0hj0")])
+tree_scene = ExtResource("3_2fmrq")
+
+[node name="Sidewalk" type="MeshInstance3D" parent="." unique_id=666969546]
+mesh = SubResource("BoxMesh_jo26l")
+surface_material_override/0 = SubResource("StandardMaterial3D_m7vog")
+
+[node name="BuildingSlots" type="Node3D" parent="." unique_id=1558823771]
+
+[node name="Slot1" type="Marker3D" parent="BuildingSlots" unique_id=945414916]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 0, -5)
+
+[node name="Slot2" type="Marker3D" parent="BuildingSlots" unique_id=1490913397]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0, -5)
+
+[node name="Slot3" type="Marker3D" parent="BuildingSlots" unique_id=1488543253]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 0, 5)
+
+[node name="Slot4" type="Marker3D" parent="BuildingSlots" unique_id=489888232]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0, 5)
+
+[node name="Objects" type="Node3D" parent="." unique_id=1491147373]

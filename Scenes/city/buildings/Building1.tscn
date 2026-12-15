@@ -1,0 +1,44 @@
+[gd_scene format=3 uid="uid://kyexps8eklim"]
+
+[ext_resource type="ArrayMesh" uid="uid://ceuu1wm2c3ufw" path="res://Sprites/objects/Building1_Large.obj" id="1_2p5u7"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_7e8l2"]
+albedo_color = Color(0.7764706, 0.6509804, 0.39215687, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_jwamv"]
+albedo_color = Color(0.74509805, 0.4117647, 0.25882354, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_vtybb"]
+albedo_color = Color(0.74509805, 0.4117647, 0.25882354, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_qph7b"]
+albedo_color = Color(0.14509805, 0.14509805, 0.14509805, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_8gyis"]
+albedo_color = Color(0, 0, 0, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_w8kwx"]
+albedo_color = Color(0.74509805, 0.4117647, 0.25882354, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wbx11"]
+albedo_color = Color(1, 0, 0, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_jo26l"]
+size = Vector3(7.9769897, 4.6949005, 2.6330185)
+
+[node name="Building" type="StaticBody3D" unique_id=616628209]
+metadata/_edit_group_ = true
+
+[node name="Building1Large" type="MeshInstance3D" parent="." unique_id=588164740]
+mesh = ExtResource("1_2p5u7")
+surface_material_override/0 = SubResource("StandardMaterial3D_7e8l2")
+surface_material_override/1 = SubResource("StandardMaterial3D_jwamv")
+surface_material_override/2 = SubResource("StandardMaterial3D_vtybb")
+surface_material_override/3 = SubResource("StandardMaterial3D_qph7b")
+surface_material_override/4 = SubResource("StandardMaterial3D_8gyis")
+surface_material_override/5 = SubResource("StandardMaterial3D_w8kwx")
+surface_material_override/6 = SubResource("StandardMaterial3D_wbx11")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1982090302]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.006439209, 2.2913742, 0.00017166138)
+shape = SubResource("BoxShape3D_jo26l")

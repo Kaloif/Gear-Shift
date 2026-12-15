@@ -1,0 +1,13 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://Scripts/taxi/character_model.gd" id="1_model"]
+
+[node name="CharacterModel" type="Node3D"]
+script = ExtResource("1_model")
+
+[node name="PassengerDoorPivot" type="Node3D" parent="."]
+position = Vector3(0.97, 0.83, 0.0)
+
+[node name="Dashboard" type="Node3D" parent="."]
+
+[node name="GPSDisplay" type="MeshInstance3D" parent="Dashboard"]

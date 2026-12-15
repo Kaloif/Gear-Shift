@@ -1,0 +1,40 @@
+[gd_scene format=3 uid="uid://baox8fee22573"]
+
+[ext_resource type="Script" uid="uid://dt0r0nebxqp7e" path="res://Scripts/passenger/passenger.gd" id="1_passenger"]
+[ext_resource type="Texture2D" uid="uid://cy8hrlvxeic6x" path="res://Sprites/characters/El contable1.png" id="2_nhvs0"]
+[ext_resource type="Texture2D" uid="uid://cmm8dheuh40sv" path="res://Sprites/characters/El contable2.png" id="3_3ch2i"]
+[ext_resource type="Texture2D" uid="uid://c26geusp7o6bb" path="res://Sprites/characters/amanda1.png" id="4_4o1v2"]
+[ext_resource type="Texture2D" uid="uid://cinrtvurcw2mo" path="res://Sprites/characters/amanda2.png" id="5_rcktj"]
+[ext_resource type="Texture2D" uid="uid://c4x4emh8pe4fx" path="res://Sprites/characters/TioCubo.png" id="6_3ch2i"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_ycvxt"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("2_nhvs0")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_3ch2i")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_4o1v2")
+}, {
+"duration": 1.0,
+"texture": ExtResource("5_rcktj")
+}, {
+"duration": 1.0,
+"texture": ExtResource("6_3ch2i")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 5.0
+}]
+
+[node name="Passenger" type="Node3D" unique_id=1178072832]
+script = ExtResource("1_passenger")
+
+[node name="AnimatedSprite3D" type="AnimatedSprite3D" parent="." unique_id=8090211]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 1.28, 0)
+billboard = 2
+texture_filter = 0
+sprite_frames = SubResource("SpriteFrames_ycvxt")

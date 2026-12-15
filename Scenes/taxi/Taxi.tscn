@@ -1,0 +1,24 @@
+[gd_scene format=3 uid="uid://5bqtjh1h6ipc"]
+
+[ext_resource type="Script" uid="uid://d3oxh1fqsywjt" path="res://Scripts/taxi/taxi.gd" id="1_taxi"]
+[ext_resource type="PackedScene" path="res://Scenes/taxi/CharacterModel.tscn" id="2_model"]
+
+[node name="Taxi" type="Node3D" unique_id=144813734]
+script = ExtResource("1_taxi")
+
+[node name="CharacterModel" parent="." unique_id=1380068234 instance=ExtResource("2_model")]
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=20465990]
+transform = Transform3D(1, 0, 0, 0, 0.99026805, 0.1391731, 0, -0.1391731, 0.99026805, -0.42, 1.67, 0.56)
+current = true
+near = 0.04
+
+[node name="PassengerSocket" type="Marker3D" parent="." unique_id=182421062]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 0.28, 0.37)
+visible = false
+
+[node name="PassengerEntry" type="Marker3D" parent="." unique_id=1776839232]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5, 0, 0.2)
+
+[node name="PassengerExit" type="Marker3D" parent="." unique_id=179203194]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.6, 0, 1.15)

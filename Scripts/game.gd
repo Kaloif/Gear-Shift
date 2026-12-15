@@ -1,0 +1,836 @@
+extends Node3D
+class_name ShiftTaxiGame
+## SHIFT TAXI 2.1 - Windows / Godot 4.x.
+## El taxi conduce solo; el jugador supera cuatro minijuegos de marchas.
+## Sectores infinitos, pasajeros animados, dos averias definitivas y record guardado.
+
+const CityScene: PackedScene = preload("res://Scenes/city/City.tscn")
+const TaxiScene: PackedScene = preload("res://Scenes/taxi/Taxi.tscn")
+const PassengerScene: PackedScene = preload("res://Scenes/passenger/Passenger.tscn")
+const GPSScene: PackedScene = preload("res://Scenes/ui/GPS.tscn")
+const HUDScene: PackedScene = preload("res://Scenes/ui/HUD.tscn")
+const SFX_ENGINE: AudioStream = preload("res://audio/engine.wav")
+const SFX_SUCCESS: AudioStream = preload("res://audio/success.wav")
+const SFX_FAILURE: AudioStream = preload("res://audio/failure.wav")
+const SFX_PASSENGER: AudioStream = preload("res://audio/passenger.wav")
+
+const GPS_SIZE: Vector2i = Vector2i(256, 160)
+
+const RATIOS: Array[float] = [0.0, 335.0, 205.0, 160.0, 125.0, 105.0]
+const MIN_SHIFT_RPM: float = 3500.0
+const GOOD_SHIFT_RPM: float = 4200.0
+const DAMAGE_RPM: float = 6550.0
+const DOUBLE_TARGETS: Array[float] = [0.30, 0.72]
+const DOUBLE_TOLERANCE: float = 0.055
+const SAVE_FILE: String = "user://shift_taxi_record.json"
+const MINIGAMES: Array[String] = ["TIMING", "SEQUENCE", "CHARGE", "DOUBLE"]
+const SEQUENCE_KEYS: Array[int] = [KEY_A, KEY_S, KEY_D, KEY_F]
+
+# ESCENARIOS URBANOS: aparecen en la ruta y obligan a reducir a primera.
+enum ScenarioState { NONE, APPROACH, WAITING }
+
+const SCENARIO_TRIGGER_CELLS: int = 1
+const SCENARIO_WAITS: Array[float] = [3.0, 1.8, 2.8]
+const SCENARIO_LABELS: Array[String] = [
+	"SEMAFORO EN ROJO",
+	"SENAL DE ALTO",
+	"PEATON CRUZANDO"
+]
+const SCENARIO_HINTS: Array[String] = [
+	"ESPERANDO EL VERDE",
+	"REANUDA LA MARCHA",
+	"PEATON CRUZANDO"
+]
+const SCENARIO_MISSES: Array[String] = [
+	"No redujiste a primera. Te saltaste el semaforo en rojo.",
+	"No redujiste a primera. Ignoraste la senal de ALTO.",
+	"No redujiste a primera. Atropellaste a un peaton."
+]
+
+var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var city: CityMap = null
+var taxi: TaxiCar = null
+var camera: Camera3D = null
+var door: Node3D = null
+var gps: TaxiGPS = null
+var hud: ShiftHUD = null
+var passenger: PassengerModel = null
+var marker: Node3D = null
+var engine_player: AudioStreamPlayer = null
+var fx_player: AudioStreamPlayer = null
+var current_grid: Vector2i = Vector2i.ZERO
+var pickup_grid: Vector2i = Vector2i.ZERO
+var destination_grid: Vector2i = Vector2i.ZERO
+var current_target: Vector2i = Vector2i.ZERO
+var path: Array[Vector2i] = []
+var path_index: int = 1
+
+var phase: String = "MENU"
+var paused_phase: String = "TO_PICKUP"
+var current_target_label: String = "INICIAR TURNO"
+var speed: float:
+	get:
+		return taxi.speed if is_instance_valid(taxi) else 0.0
+	set(value):
+		if is_instance_valid(taxi):
+			taxi.speed = value
+var rpm: float = 850.0
+var gear: int = 1
+var deliveries: int = 0
+var cash: int = 0
+var score: int = 0
+var record_trips: int = 0
+var record_score: int = 0
+var passenger_onboard: bool = false
+
+var shift_active: bool = false
+var minigame_kind: String = "TIMING"
+var last_minigame: int = -1
+var minigame_elapsed: float = 0.0
+var shift_value: float = 0.0
+var shift_center: float = 0.54
+var shift_width: float = 0.13
+var sequence: Array[int] = []
+var sequence_index: int = 0
+var hold_down: bool = false
+var dual_hits: int = 0
+
+var failure_clock: float = 0.0
+var late_clock: float = 0.0
+var failed_early: bool = false
+var end_reason: String = ""
+var message: String = ""
+var message_timer: float = 0.0
+var shake_clock: float = 0.0
+var active_animation: Tween
+
+var scenario: RoadScenario = null
+var scenario_state: ScenarioState = ScenarioState.NONE
+var scenario_kind: RoadScenario.Kind = RoadScenario.Kind.RED_LIGHT
+var scenario_path_index: int = -1
+var scenario_cell: Vector2i = Vector2i.ZERO
+var scenario_stop: Vector3 = Vector3.ZERO
+var scenario_timer: float = 0.0
+var scenario_wait: float = 0.0
+var scenario_label: String = ""
+var scenario_hint: String = ""
+var scenario_cycle: int = 0
+var scenario_started: bool = false
+var shift_forced: bool = false
+
+func _ready() -> void:
+	rng.randomize()
+	_create_environment()
+	city = CityScene.instantiate() as CityMap
+	city.name = "CiudadInfinita"
+	add_child(city)
+	city.build_city(rng.randi_range(1, 2000000000))
+	_create_taxi()
+	_create_audio()
+	_create_gps()
+	var layer: CanvasLayer = CanvasLayer.new()
+	add_child(layer)
+	hud = HUDScene.instantiate() as ShiftHUD
+	hud.game = self
+	hud.size = get_viewport().get_visible_rect().size
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(hud)
+	_load_record()
+	taxi.position = Vector3.ZERO
+	phase = "MENU"
+
+func _create_environment() -> void:
+	var env_node: WorldEnvironment = WorldEnvironment.new()
+	var env: Environment = Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("#92a3ad")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("#c1c9bf")
+	env.ambient_light_energy = 0.85
+	env.fog_enabled = true
+	env.fog_light_color = Color("#92a3ad")
+	env.fog_density = 0.006
+	env_node.environment = env
+	add_child(env_node)
+	var sun: DirectionalLight3D = DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-55, -30, 0)
+	sun.light_energy = 1.3
+	sun.shadow_enabled = false
+	add_child(sun)
+
+func _solid(parent: Node3D, p: Vector3, dimensions: Vector3, color: Color) -> MeshInstance3D:
+	var item: MeshInstance3D = MeshInstance3D.new()
+	var mesh: BoxMesh = BoxMesh.new()
+	mesh.size = dimensions
+	item.mesh = mesh
+	item.position = p
+	var material: StandardMaterial3D = StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 0.92
+	item.material_override = material
+	parent.add_child(item)
+	return item
+
+func _create_taxi() -> void:
+	taxi = TaxiScene.instantiate() as TaxiCar
+	taxi.name = "TaxiAutonomo"
+	add_child(taxi)
+	camera = taxi.camera
+	door = taxi.door
+
+func _create_audio() -> void:
+	engine_player = AudioStreamPlayer.new()
+	engine_player.stream = SFX_ENGINE
+	engine_player.volume_db = -22.0
+	add_child(engine_player)
+	var engine_wav: AudioStreamWAV = SFX_ENGINE as AudioStreamWAV
+	if engine_wav != null:
+		engine_wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	engine_player.play()
+	fx_player = AudioStreamPlayer.new()
+	fx_player.volume_db = -7.0
+	add_child(fx_player)
+
+func _sound(sfx: AudioStream) -> void:
+	if fx_player != null:
+		fx_player.stop()
+		fx_player.stream = sfx
+		fx_player.play()
+
+func _create_gps() -> void:
+	var render: SubViewport = SubViewport.new()
+	render.name = "RenderGPS"
+	render.size = GPS_SIZE
+	render.disable_3d = true
+	render.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(render)
+	gps = GPSScene.instantiate() as TaxiGPS
+	gps.size = Vector2(GPS_SIZE)
+	render.add_child(gps)
+	taxi.set_gps_texture(render.get_texture())
+
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventKey):
+		return
+	var key: InputEventKey = event
+	if key.echo:
+		return
+
+	# En el minijuego de mantener, SOLTAR es la accion decisiva.
+	if shift_active and minigame_kind == "CHARGE" and key.keycode == KEY_SPACE:
+		if key.pressed:
+			hold_down = true
+		elif hold_down:
+			hold_down = false
+			_judge_value(shift_value)
+		return
+	if not key.pressed:
+		return
+
+	if key.keycode == KEY_ESCAPE:
+		if phase == "PAUSE":
+			phase = paused_phase
+		elif _is_driving():
+			paused_phase = phase
+			phase = "PAUSE"
+		elif phase == "GAME_OVER":
+			phase = "MENU"
+			current_target_label = "INICIAR TURNO"
+		return
+	if key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER:
+		if phase == "MENU" or phase == "GAME_OVER":
+			_restart()
+		return
+	if key.keycode == KEY_R and phase == "GAME_OVER":
+		_restart()
+		return
+	if not _is_driving():
+		return
+	if shift_active:
+		_minigame_key(key.keycode)
+		return
+	if key.keycode == KEY_E:
+		_start_shift()
+
+func _is_driving() -> bool:
+	return phase == "TO_PICKUP" or phase == "TO_DROPOFF"
+
+func _process(delta: float) -> void:
+	if phase == "PAUSE":
+		if engine_player != null:
+			engine_player.volume_db = -35.0
+		return
+	if engine_player != null:
+		engine_player.pitch_scale = clampf(rpm / 2400.0, 0.6, 3.3)
+		engine_player.volume_db = -17.0 if _is_driving() else -29.0
+	if message_timer > 0.0:
+		message_timer = maxf(0.0, message_timer - delta)
+
+	if _is_driving():
+		_drive(delta)
+		if _is_driving():
+			rpm = 850.0 + speed * RATIOS[gear]
+			if shift_active:
+				_tick_minigame(delta)
+			if _is_driving():
+				if scenario_state == ScenarioState.NONE and gear < 5 and rpm >= DAMAGE_RPM:
+					late_clock += delta
+					if late_clock > 0.42:
+						_fail(false)
+				else:
+					late_clock = 0.0
+	elif phase == "FAIL_EARLY" or phase == "FAIL_LATE" or phase == "FAIL_SCENARIO":
+		failure_clock -= delta
+		shake_clock += delta
+		var amount: float = 0.080
+		if phase == "FAIL_EARLY":
+			amount = 0.045
+		elif phase == "FAIL_SCENARIO":
+			amount = 0.130
+		camera.position.x = -0.42 + sin(shake_clock * 46.0) * amount
+		camera.rotation_degrees.z = sin(shake_clock * 40.0) * 2.3
+		if phase == "FAIL_EARLY":
+			speed = move_toward(speed, 0.0, 7.0 * delta)
+			rpm = move_toward(rpm, 0.0, 2100.0 * delta)
+		elif phase == "FAIL_SCENARIO":
+			speed = move_toward(speed, 0.0, 14.0 * delta)
+			rpm = move_toward(rpm, 850.0, 2400.0 * delta)
+		else:
+			speed = move_toward(speed, 0.0, 4.0 * delta)
+			rpm = 7200.0 + sin(shake_clock * 30.0) * 250.0
+		if failure_clock <= 0.0:
+			_end_game()
+	else:
+		camera.position.x = lerpf(camera.position.x, -0.42, minf(1.0, delta * 6.0))
+		camera.rotation_degrees.z = lerpf(camera.rotation_degrees.z, 0.0, minf(1.0, delta * 6.0))
+		if phase != "MENU":
+			rpm = 850.0
+
+	var yaw_target: float = deg_to_rad(-52.0) if (phase == "BOARDING" or phase == "EXITING") else 0.0
+	camera.rotation.y = lerp_angle(camera.rotation.y, yaw_target, minf(1.0, delta * 2.5))
+	if gps != null:
+		gps.vehicle_pos = taxi.position
+		gps.vehicle_yaw = taxi.rotation.y
+		gps.target = current_target
+		gps.destination_label = "DESTINO" if passenger_onboard else "RECOGER"
+		gps.queue_redraw()
+
+func _drive(delta: float) -> void:
+	if scenario_state == ScenarioState.NONE and _scenario_due():
+		_start_scenario()
+	if scenario_state != ScenarioState.NONE:
+		_update_scenario(delta)
+		city.stream_around(taxi.position)
+		if scenario_state != ScenarioState.NONE:
+			return
+	if path_index >= path.size():
+		_on_route_end()
+		return
+	var point: Vector3 = city.grid_pos(path[path_index])
+	var heading: Vector3 = point - taxi.position
+	heading.y = 0.0
+	if heading.length() < TaxiCar.ARRIVAL_RADIUS:
+		taxi.position = point
+		current_grid = path[path_index]
+		path_index += 1
+		_update_gps_path()
+		if path_index >= path.size():
+			_on_route_end()
+		return
+
+	var remaining: float = heading.length() + float(path.size() - path_index - 1) * CityMap.STEP
+	var turning_ahead: bool = false
+	if path_index + 1 < path.size():
+		var before: Vector2i = path[path_index] - path[path_index - 1]
+		var after: Vector2i = path[path_index + 1] - path[path_index]
+		turning_ahead = before != after
+
+	taxi.drive_to(point, remaining, turning_ahead, delta)
+	city.stream_around(taxi.position)
+
+func _start_shift() -> void:
+	if scenario_state != ScenarioState.NONE:
+		_notify("PRIMERO SUPERA EL ALTO", 1.6)
+		return
+	if gear >= 5:
+		_notify("YA ESTAS EN QUINTA", 1.5)
+		return
+	if rpm < MIN_SHIFT_RPM:
+		_fail(true)
+		return
+	if rpm >= DAMAGE_RPM:
+		_fail(false)
+		return
+	_begin_minigame(false)
+
+func _begin_minigame(forced: bool) -> void:
+	shift_active = true
+	shift_forced = forced
+	minigame_elapsed = 0.0
+	shift_value = 0.0
+	hold_down = false
+	dual_hits = 0
+	sequence.clear()
+	sequence_index = 0
+	shift_center = rng.randf_range(0.49, 0.65)
+	shift_width = rng.randf_range(0.10, 0.135)
+	var index: int = rng.randi_range(0, MINIGAMES.size() - 1)
+	if index == last_minigame:
+		index = (index + rng.randi_range(1, MINIGAMES.size() - 1)) % MINIGAMES.size()
+	last_minigame = index
+	minigame_kind = MINIGAMES[index]
+	if minigame_kind == "CHARGE":
+		shift_center = rng.randf_range(0.52, 0.69)
+		shift_width = 0.16
+	elif minigame_kind == "SEQUENCE":
+		for i in range(3):
+			sequence.append(SEQUENCE_KEYS[rng.randi_range(0, SEQUENCE_KEYS.size() - 1)])
+	if forced:
+		_notify("¡%s! REDUCE CON EL MINIJUEGO" % scenario_label, 2.2)
+	else:
+		_notify("¡CAMBIO DE MARCHA! SUPERA EL MINIJUEGO", 1.8)
+
+func _tick_minigame(delta: float) -> void:
+	minigame_elapsed += delta
+	match minigame_kind:
+		"TIMING":
+			shift_value = minigame_elapsed / 1.67
+			if shift_value > shift_center + shift_width * 0.5:
+				_fail(false)
+		"SEQUENCE":
+			shift_value = minigame_elapsed / 2.35
+			if minigame_elapsed >= 2.35:
+				_fail(false)
+		"CHARGE":
+			if hold_down:
+				shift_value += delta * 0.72
+				if shift_value > shift_center + shift_width * 0.5:
+					_fail(false)
+			if minigame_elapsed > 2.7:
+				_fail(false)
+		"DOUBLE":
+			shift_value = minigame_elapsed / 2.15
+			var next_target: float = DOUBLE_TARGETS[mini(dual_hits, DOUBLE_TARGETS.size() - 1)]
+			if shift_value > next_target + DOUBLE_TOLERANCE:
+				_fail(false)
+
+func _minigame_key(key_code: int) -> void:
+	match minigame_kind:
+		"TIMING":
+			if key_code == KEY_SPACE:
+				_judge_value(shift_value)
+		"SEQUENCE":
+			if key_code in SEQUENCE_KEYS:
+				if key_code == sequence[sequence_index]:
+					sequence_index += 1
+					if sequence_index >= sequence.size():
+						_shift_success()
+				else:
+					_fail(true)
+		"DOUBLE":
+			if key_code == KEY_SPACE:
+				var target: float = DOUBLE_TARGETS[mini(dual_hits, DOUBLE_TARGETS.size() - 1)]
+				if shift_value < target - DOUBLE_TOLERANCE:
+					_fail(true)
+				elif shift_value > target + DOUBLE_TOLERANCE:
+					_fail(false)
+				else:
+					dual_hits += 1
+					_sound(SFX_SUCCESS)
+					if dual_hits >= 2:
+						_shift_success()
+
+func _judge_value(value: float) -> void:
+	if not shift_active:
+		return
+	if value < shift_center - shift_width * 0.5:
+		_fail(true)
+	elif value > shift_center + shift_width * 0.5:
+		_fail(false)
+	else:
+		_shift_success()
+
+func _shift_success() -> void:
+	shift_active = false
+	hold_down = false
+	if shift_forced:
+		shift_forced = false
+		gear = 1
+		rpm = 850.0
+		late_clock = 0.0
+		score += 20
+		_resolve_scenario()
+		return
+	gear = mini(gear + 1, 5)
+	rpm = 850.0 + speed * RATIOS[gear]
+	late_clock = 0.0
+	score += 15
+	_sound(SFX_SUCCESS)
+	_notify("CAMBIO PERFECTO  |  MARCHA %d" % gear, 2.0)
+
+func _fail(early: bool) -> void:
+	if shift_forced:
+		_scenario_fail()
+		return
+	if not _is_driving():
+		return
+	shift_active = false
+	hold_down = false
+	failed_early = early
+	failure_clock = 2.4 if early else 2.1
+	phase = "FAIL_EARLY" if early else "FAIL_LATE"
+	_sound(SFX_FAILURE)
+	var cause: String = "CALADO: CAMBIO PREMATURO" if early else "MOTOR ROTO: SOBRERREVOLUCION"
+	if passenger_onboard:
+		_notify("¡EL PASAJERO SE HA ENFADADO!", 3.0)
+		#if is_instance_valid(passenger):
+			#passenger.set_state(&"ANGRY")
+		end_reason = "Pasajero enfadado. " + cause
+	else:
+		_notify("FIN DEL VIAJE", 3.0)
+		end_reason = "Taxi vacio. " + cause
+	_save_record_if_better()
+
+# ESCENARIOS
+
+func _scenario_due() -> bool:
+	return (scenario_path_index >= 0 and is_instance_valid(scenario)
+		and path_index >= scenario_path_index - SCENARIO_TRIGGER_CELLS)
+
+func _start_scenario() -> void:
+	scenario_state = ScenarioState.APPROACH
+	_sound(SFX_PASSENGER)
+	_begin_minigame(true)
+
+## Frena el taxi en la linea del escenario y espera a que se despeje.
+func _update_scenario(delta: float) -> void:
+	while path_index < path.size() and path_index < scenario_path_index:
+		var point: Vector3 = city.grid_pos(path[path_index])
+		var heading: Vector3 = point - taxi.position
+		heading.y = 0.0
+		if heading.length() < TaxiCar.ARRIVAL_RADIUS:
+			taxi.position = point
+			current_grid = path[path_index]
+			path_index += 1
+			_update_gps_path()
+			continue
+		taxi.drive_to(point, taxi.position.distance_to(scenario_stop), false, delta)
+		return
+	var remaining: float = taxi.position.distance_to(scenario_stop)
+	if remaining > TaxiCar.ARRIVAL_RADIUS:
+		taxi.drive_to(scenario_stop, remaining, false, delta)
+	else:
+		taxi.position = scenario_stop
+		taxi.speed = 0.0
+	if scenario_state != ScenarioState.WAITING or taxi.speed > 0.25:
+		return
+	if not scenario_started:
+		scenario_started = true
+		if is_instance_valid(scenario):
+			scenario.start_crossing()
+	scenario_timer = maxf(0.0, scenario_timer - delta)
+	if scenario_timer <= 0.0:
+		_clear_scenario()
+
+func _resolve_scenario() -> void:
+	scenario_state = ScenarioState.WAITING
+	scenario_timer = scenario_wait
+	scenario_started = false
+	_sound(SFX_SUCCESS)
+	_notify("¡ALTO CORRECTO! %s" % scenario_hint, 2.4)
+
+## Termina el escenario y devuelve el control de la conduccion.
+## Tambien retira el plan: si no, _scenario_due() volveria a dispararlo en el acto.
+func _clear_scenario() -> void:
+	scenario_state = ScenarioState.NONE
+	scenario_timer = 0.0
+	scenario_path_index = -1
+	scenario_started = false
+	if is_instance_valid(scenario):
+		scenario.turn_green()
+	_notify("VIA LIBRE. ACELERA Y SUBE MARCHAS.", 2.4)
+
+func _scenario_fail() -> void:
+	if not _is_driving():
+		return
+	shift_active = false
+	hold_down = false
+	shift_forced = false
+	scenario_state = ScenarioState.NONE
+	failure_clock = 2.6
+	shake_clock = 0.0
+	phase = "FAIL_SCENARIO"
+	end_reason = SCENARIO_MISSES[scenario_kind]
+	_sound(SFX_FAILURE)
+	_notify("¡%s! FIN DEL TURNO" % scenario_label, 3.0)
+	_save_record_if_better()
+
+## Elige el escenario de este tramo y lo construye sobre una celda de la ruta.
+func _plan_scenarios() -> void:
+	if is_instance_valid(scenario):
+		scenario.queue_free()
+	scenario = null
+	scenario_state = ScenarioState.NONE
+	scenario_path_index = -1
+	scenario_timer = 0.0
+	scenario_started = false
+	shift_forced = false
+	if path.size() < 7:
+		return
+	var index: int = rng.randi_range(3, path.size() - 3)
+	scenario_path_index = index
+	scenario_cell = path[index]
+	var next_kind: int = scenario_cycle % SCENARIO_LABELS.size()
+	scenario_cycle = (scenario_cycle + 1) % SCENARIO_LABELS.size()
+	match next_kind:
+		0:
+			scenario_kind = RoadScenario.Kind.RED_LIGHT
+		1:
+			scenario_kind = RoadScenario.Kind.STOP_SIGN
+		_:
+			scenario_kind = RoadScenario.Kind.PEDESTRIAN
+	scenario_wait = SCENARIO_WAITS[scenario_kind]
+	scenario_label = SCENARIO_LABELS[scenario_kind]
+	scenario_hint = SCENARIO_HINTS[scenario_kind]
+	var ahead: Vector2i = path[index] - path[index - 1]
+	var forward: Vector3 = Vector3(float(ahead.x), 0.0, float(ahead.y)).normalized()
+	scenario_stop = city.grid_pos(scenario_cell) - forward * TaxiCar.STOP_GAP
+	scenario = RoadScenario.new()
+	scenario.name = "Escenario"
+	add_child(scenario)
+	scenario.position = city.grid_pos(scenario_cell)
+	scenario.rotation.y = atan2(-forward.x, -forward.z)
+	scenario.setup(scenario_kind)
+
+func _end_game() -> void:
+	phase = "GAME_OVER"
+	speed = 0.0
+	camera.position.x = -0.42
+	camera.rotation_degrees.z = 0.0
+
+func _on_route_end() -> void:
+	speed = 0.0
+	gear = 1
+	rpm = 850.0
+	late_clock = 0.0
+	shift_active = false
+	shift_forced = false
+	scenario_state = ScenarioState.NONE
+	scenario_path_index = -1
+	scenario_started = false
+	if phase == "TO_PICKUP":
+		_start_boarding()
+	elif phase == "TO_DROPOFF":
+		_start_exiting()
+
+func _random_destination(from_cell: Vector2i) -> Vector2i:
+	var offset := Vector2i.ZERO
+	var attempts: int = 0
+	while attempts < 100:
+		offset = Vector2i(rng.randi_range(-8, 8), rng.randi_range(-8, 8))
+		var blocks: int = absi(offset.x) + absi(offset.y)
+		if blocks >= 7 and blocks <= 14:
+			break
+		attempts += 1
+	return from_cell + offset
+
+func _set_route(from_cell: Vector2i, to_cell: Vector2i, new_phase: String) -> void:
+	path.clear()
+	var at := from_cell
+	path.append(at)
+	while at != to_cell:
+		var choose_x: bool = rng.randf() < 0.5
+		if at.x == to_cell.x:
+			choose_x = false
+		if at.y == to_cell.y:
+			choose_x = true
+		var segment_length: int = rng.randi_range(2, 4)
+		for i in range(segment_length):
+			if choose_x and at.x != to_cell.x:
+				at.x += 1 if to_cell.x > at.x else -1
+			elif not choose_x and at.y != to_cell.y:
+				at.y += 1 if to_cell.y > at.y else -1
+			else:
+				break
+			path.append(at)
+	current_target = to_cell
+	path_index = 1
+	phase = new_phase
+	_update_gps_path()
+	_place_marker(to_cell)
+	_plan_scenarios()
+
+func _update_gps_path() -> void:
+	if gps == null:
+		return
+	var visible: Array[Vector2i] = []
+	for i in range(maxi(0, path_index - 1), path.size()):
+		visible.append(path[i])
+	gps.route = visible
+
+func _new_pickup() -> void:
+	pickup_grid = _random_destination(current_grid)
+	if is_instance_valid(passenger):
+		passenger.queue_free()
+	passenger = PassengerScene.instantiate()
+	passenger.name = "PasajeroEsperando"
+	add_child(passenger)
+	#passenger.set_state(&"WAITING")
+	taxi.set_passenger_visible(false)
+	
+	passenger.set_passenger()
+	
+	current_target_label = "RECOGER CLIENTE"
+	_set_route(current_grid, pickup_grid, "TO_PICKUP")
+	# Se coloca en el lado del copiloto segun la direccion de llegada.
+	var approach: Vector2i = path[path.size() - 1] - path[path.size() - 2]
+	var heading := Vector3(float(approach.x), 0.0, float(approach.y))
+	var yaw: float = atan2(-heading.x, -heading.z)
+	passenger.position = city.grid_pos(pickup_grid) + Basis(Vector3.UP, yaw) * Vector3(3.5, 0.0, 0.2)
+	_notify("NUEVO CLIENTE - CONSULTA EL GPS", 3.0)
+
+func _start_boarding() -> void:
+	phase = "BOARDING"
+	current_target_label = "PASAJERO SUBIENDO"
+	_sound(SFX_PASSENGER)
+	_notify("ABRIENDO PUERTA DEL COPILOTO", 2.5)
+	passenger.global_position = taxi.passenger_entry.global_position
+	#passenger.set_state(&"ENTERING")
+	active_animation = create_tween()
+	active_animation.tween_property(door, "rotation:y", -1.13, 0.42)
+	active_animation.tween_property(passenger, "global_position", taxi.to_global(Vector3(1.75, 0, 0.42)), 1.05)
+	active_animation.tween_property(passenger, "global_position", taxi.to_global(Vector3(1.03, 0, 0.45)), 0.42)
+	active_animation.tween_callback(Callable(self, "_finish_boarding"))
+
+func _finish_boarding() -> void:
+	if not is_instance_valid(passenger):
+		return
+	taxi.mount_passenger(passenger)
+	#passenger.set_seated()
+	passenger_onboard = true
+	active_animation = create_tween()
+	active_animation.tween_property(door, "rotation:y", 0.0, 0.40)
+	active_animation.tween_callback(Callable(self, "_begin_dropoff"))
+
+func _begin_dropoff() -> void:
+	if phase != "BOARDING":
+		return
+	destination_grid = _random_destination(current_grid)
+	current_target_label = "LLEVAR PASAJERO"
+	_set_route(current_grid, destination_grid, "TO_DROPOFF")
+	_notify("PASAJERO A BORDO. CUIDA EL MOTOR.", 3.0)
+
+func _start_exiting() -> void:
+	phase = "EXITING"
+	current_target_label = "PASAJERO BAJANDO"
+	_sound(SFX_PASSENGER)
+	_notify("DESTINO ALCANZADO. ABRIENDO PUERTA.", 2.3)
+	active_animation = create_tween()
+	active_animation.tween_property(door, "rotation:y", -1.13, 0.40)
+	active_animation.tween_callback(Callable(self, "_detach_passenger"))
+	active_animation.tween_property(passenger, "global_position", taxi.to_global(Vector3(1.75, 0, 0.45)), 0.65)
+	active_animation.tween_property(passenger, "global_position", taxi.passenger_exit.global_position, 1.0)
+	active_animation.tween_callback(Callable(self, "_finish_exiting"))
+
+func _detach_passenger() -> void:
+	if not is_instance_valid(passenger):
+		return
+	taxi.unmount_passenger(passenger, self)
+	var ground: Vector3 = passenger.global_position
+	ground.y = 0.0
+	passenger.global_position = ground
+	#passenger.set_state(&"EXITING")
+
+func _finish_exiting() -> void:
+	if is_instance_valid(passenger):
+		passenger.queue_free()
+	passenger = null
+	passenger_onboard = false
+	active_animation = create_tween()
+	active_animation.tween_property(door, "rotation:y", 0.0, 0.42)
+	deliveries += 1
+	var fare: int = rng.randi_range(18, 42)
+	cash += fare
+	score += 100 + fare * 5
+	_save_record_if_better()
+	_notify("CARRERA %d COMPLETADA  +%d EUR" % [deliveries, fare], 3.0)
+	current_target_label = "BUSCANDO OTRO CLIENTE"
+	# No hay victoria tras un numero fijo: el siguiente viaje empieza siempre.
+	_new_pickup()
+
+func _place_marker(cell: Vector2i) -> void:
+	if is_instance_valid(marker):
+		marker.queue_free()
+	marker = Node3D.new()
+	marker.name = "DestinoActual"
+	add_child(marker)
+	marker.position = city.grid_pos(cell)
+	_solid(marker, Vector3(0, 1.20, 0), Vector3(0.18, 2.3, 0.18), Color("#f5d488"))
+	_solid(marker, Vector3(0, 2.55, 0), Vector3(0.98, 0.32, 0.98), Color("#86d6aa"))
+	var sign: Label3D = Label3D.new()
+	sign.text = "TAXI STOP"
+	sign.pixel_size = 0.013
+	sign.font_size = 35
+	sign.position = Vector3(0, 3.1, 0)
+	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	marker.add_child(sign)
+
+func _notify(text: String, seconds: float = 2.0) -> void:
+	message = text
+	message_timer = seconds
+
+func _restart() -> void:
+	if active_animation != null and active_animation.is_running():
+		active_animation.kill()
+	if is_instance_valid(passenger):
+		passenger.queue_free()
+	passenger = null
+	if is_instance_valid(marker):
+		marker.queue_free()
+	marker = null
+	if is_instance_valid(scenario):
+		scenario.queue_free()
+	scenario = null
+	scenario_state = ScenarioState.NONE
+	scenario_path_index = -1
+	scenario_timer = 0.0
+	scenario_started = false
+	shift_forced = false
+	city.build_city(rng.randi_range(1, 2000000000))
+	current_grid = Vector2i.ZERO
+	taxi.reset_vehicle()
+	taxi.position = city.grid_pos(current_grid)
+	rpm = 850.0
+	gear = 1
+	deliveries = 0
+	cash = 0
+	score = 0
+	passenger_onboard = false
+	shift_active = false
+	hold_down = false
+	late_clock = 0.0
+	failure_clock = 0.0
+	last_minigame = -1
+	_new_pickup()
+
+func _load_record() -> void:
+	if not FileAccess.file_exists(SAVE_FILE):
+		return
+	var file := FileAccess.open(SAVE_FILE, FileAccess.READ)
+	if file == null:
+		return
+	var data: Variant = JSON.parse_string(file.get_as_text())
+	if data is Dictionary:
+		record_trips = maxi(0, int(data.get("trips", 0)))
+		record_score = maxi(0, int(data.get("points", 0)))
+
+func _save_record_if_better() -> void:
+	if deliveries < record_trips:
+		return
+	if deliveries == record_trips and score <= record_score:
+		return
+	record_trips = deliveries
+	record_score = score
+	var file := FileAccess.open(SAVE_FILE, FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify({"trips": record_trips, "points": record_score}))

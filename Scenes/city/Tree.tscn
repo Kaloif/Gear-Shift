@@ -1,0 +1,24 @@
+[gd_scene format=3 uid="uid://bu6ys3oaw8frv"]
+
+[ext_resource type="ArrayMesh" uid="uid://c76cxdod0fay5" path="res://Sprites/objects/Tree1.obj" id="1_nyscc"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_r8yp7"]
+albedo_color = Color(0.0666666, 1, 0, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_306ib"]
+albedo_color = Color(0.38, 0.17733334, 0, 1)
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_jo26l"]
+radius = 0.16455078
+height = 1.0408936
+
+[node name="Tree" type="StaticBody3D" unique_id=318014196]
+
+[node name="Tree1" type="MeshInstance3D" parent="." unique_id=1791275366]
+mesh = ExtResource("1_nyscc")
+surface_material_override/0 = SubResource("StandardMaterial3D_r8yp7")
+surface_material_override/1 = SubResource("StandardMaterial3D_306ib")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=460649042]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4147339, 0)
+shape = SubResource("CapsuleShape3D_jo26l")
