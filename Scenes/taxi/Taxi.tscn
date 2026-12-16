@@ -9,7 +9,7 @@ script = ExtResource("1_taxi")
 [node name="CharacterModel" parent="." unique_id=1380068234 instance=ExtResource("2_model")]
 
 [node name="Camera3D" type="Camera3D" parent="." unique_id=20465990]
-transform = Transform3D(1, 0, 0, 0, 0.99026805, 0.1391731, 0, -0.1391731, 0.99026805, -0.42, 1.67, 0.56)
+transform = Transform3D(1, 0, 0, 0, 0.9986295, 0.052336, 0, -0.052336, 0.9986295, -0.44, 1.64, 0.56)
 current = true
 near = 0.04
 

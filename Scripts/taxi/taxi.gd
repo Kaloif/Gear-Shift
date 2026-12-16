@@ -13,6 +13,7 @@ const STEER_SPEED: float = 6.5
 const STEER_ALIGN_ANGLE: float = 0.35
 const STEER_GAIN: float = 6.0
 const MAX_TURN_RATE: float = 2.4
+const CAMERA_PITCH_DEGREES: float = -3.0
 
 @onready var character_model: TaxiBody = $CharacterModel
 @onready var camera: Camera3D = $Camera3D
@@ -27,6 +28,7 @@ var speed_limit: float = SPEED_CAP
 
 func _ready() -> void:
 	camera.current = true
+	camera.rotation_degrees.x = CAMERA_PITCH_DEGREES
 
 
 ## Avanza hacia el siguiente punto de ruta. Devuelve true al alcanzar el waypoint.
@@ -101,6 +103,6 @@ func reset_vehicle() -> void:
 	position = Vector3.ZERO
 	rotation = Vector3.ZERO
 	door.rotation = Vector3.ZERO
-	camera.position = Vector3(-0.42, 1.67, 0.56)
-	camera.rotation_degrees = Vector3(-8.0, 0.0, 0.0)
+	camera.position = Vector3(-0.44, 1.64, 0.56)
+	camera.rotation_degrees = Vector3(CAMERA_PITCH_DEGREES, 0.0, 0.0)
 	passenger_socket.visible = false

@@ -6,7 +6,7 @@
 script = ExtResource("1_model")
 
 [node name="PassengerDoorPivot" type="Node3D" parent="."]
-position = Vector3(0.97, 0.83, 0.0)
+position = Vector3(1.15, 0.83, 0.0)
 
 [node name="Dashboard" type="Node3D" parent="."]
 

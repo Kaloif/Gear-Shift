@@ -9,11 +9,14 @@ enum Kind {
 	PEDESTRIAN
 }
 
+const PEDESTRIAN_TEXTURE: Texture2D = preload("res://Sprites/characters/pedestrian_kid_v1.png")
 const POLE_OFFSET: Vector3 = Vector3(5.0, 0.0, -5.5)
 const POLE_HEIGHT: float = 2.9
 const ZEBRA_LENGTH: float = 2.6
 const PEDESTRIAN_WALK_START: float = 4.9
 const PEDESTRIAN_WALK_TIME: float = 1.15
+const PEDESTRIAN_CENTER_Y: float = 0.92
+const PEDESTRIAN_SPRITE_SCALE: float = 2.0
 
 var kind: Kind = Kind.RED_LIGHT
 var walker: Node3D = null
@@ -144,15 +147,15 @@ func _build_crossing() -> void:
 
 
 func _build_pedestrian(parent: Node3D) -> void:
-	var skin: StandardMaterial3D = _flat(Color("#e6b58f"))
-	var jacket: StandardMaterial3D = _flat(Color("#e3cd4a"))
-	var trousers: StandardMaterial3D = _flat(Color("#2f4a6b"))
-	_box(parent, Vector3(0, 1.07, 0), Vector3(0.36, 0.66, 0.26), jacket)
-	_box(parent, Vector3(0, 1.56, 0), Vector3(0.3, 0.3, 0.3), skin)
-	_box(parent, Vector3(-0.22, 1.05, 0), Vector3(0.1, 0.5, 0.12), jacket)
-	_box(parent, Vector3(0.22, 1.05, 0), Vector3(0.1, 0.5, 0.12), jacket)
-	_box(parent, Vector3(-0.09, 0.44, 0), Vector3(0.15, 0.62, 0.18), trousers)
-	_box(parent, Vector3(0.09, 0.44, 0), Vector3(0.15, 0.62, 0.18), trousers)
+	var sprite: Sprite3D = Sprite3D.new()
+	sprite.name = "SpritePeaton"
+	sprite.texture = PEDESTRIAN_TEXTURE
+	sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sprite.position = Vector3(0.0, PEDESTRIAN_CENTER_Y, 0.0)
+	sprite.scale = Vector3.ONE * PEDESTRIAN_SPRITE_SCALE
+	parent.add_child(sprite)
 
 
 func _flat(color: Color, emission: float = 0.0) -> StandardMaterial3D:

@@ -6,6 +6,9 @@
 [ext_resource type="Texture2D" uid="uid://c26geusp7o6bb" path="res://Sprites/characters/amanda1.png" id="4_4o1v2"]
 [ext_resource type="Texture2D" uid="uid://cinrtvurcw2mo" path="res://Sprites/characters/amanda2.png" id="5_rcktj"]
 [ext_resource type="Texture2D" uid="uid://c4x4emh8pe4fx" path="res://Sprites/characters/TioCubo.png" id="6_3ch2i"]
+[ext_resource type="Texture2D" uid="uid://botqptno4tta5" path="res://Sprites/characters/passenger_office_v1.png" id="7_office"]
+[ext_resource type="Texture2D" uid="uid://bdlgaarco5onk" path="res://Sprites/characters/passenger_punk_v1.png" id="8_punk"]
+[ext_resource type="Texture2D" uid="uid://dknga7as0v2jk" path="res://Sprites/characters/passenger_elder_v1.png" id="9_elder"]
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_ycvxt"]
 animations = [{
@@ -24,6 +27,15 @@ animations = [{
 }, {
 "duration": 1.0,
 "texture": ExtResource("6_3ch2i")
+}, {
+"duration": 1.0,
+"texture": ExtResource("7_office")
+}, {
+"duration": 1.0,
+"texture": ExtResource("8_punk")
+}, {
+"duration": 1.0,
+"texture": ExtResource("9_elder")
 }],
 "loop": 1,
 "name": &"default",

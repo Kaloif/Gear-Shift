@@ -21,19 +21,39 @@ deterministically from a world seed. Look: low-poly PS1, 640x360.
 Pacing and feel:
 - Each gear has a top speed (`GEAR_TOP_SPEEDS`); `game.gd` writes
   `taxi.speed_limit` every frame and the taxi smooths turns
-  (`CORNER_LOOKAHEAD`, `STEER_*`).
+  (`CORNER_LOOKAHEAD`, `STEER_*`). The HUD prompts a change at
+  `GOOD_SHIFT_RPM` (5200); shifting there leaves the next gear above
+  `MIN_SHIFT_RPM` (3500), so a second E press does not falsely stall.
+  Over-rev only blows the engine after `OVERREV_GRACE_TIME` seconds at or
+  above `DAMAGE_RPM`, leaving time to react once the RPM hits red.
 - Minigames run in slow-motion (`MINIGAME_TIME_SCALE`, `focus_scale`):
   `_drive(delta, real_delta)` receives scaled driving time plus real time;
-  `_tick_minigame()` and `scenario_timer` use real time.
+  `_tick_minigame()` and `scenario_timer` use real time. A DOUBLE clear is
+  perfect within `DOUBLE_PERFECT_ACCURACY` (0.65) of each target window.
 - Routes are short (`ROUTE_MIN/MAX_BLOCKS = 5/8`, segments `2/3`).
-- A normal minigame miss is a **soft fail**: `_shift_miss()` stalls the engine
-  for `STALL_TIME` (taxi coasts via `TaxiCar.coast()`, combo resets, no game
-  over). Only over-rev (`_blow_engine()` → `FAIL_LATE`) and a forced scenario
-  miss (`_scenario_fail()` → `FAIL_SCENARIO`) end the run.
+- A normal minigame miss and a corner downshift miss are **soft fails**:
+  `_shift_miss()` stalls the engine for `STALL_TIME` (taxi coasts via
+  `TaxiCar.coast()`, combo resets, no game over). E is ignored while
+  `stall_clock > 0`; `_resync_route_after_coast()` retires waypoints the taxi
+  rolled past. Only over-rev (`_blow_engine()` → `FAIL_LATE`) and a forced
+  stop-scenario miss (`_scenario_fail()` → `FAIL_SCENARIO`) end the run.
+- Corners are downshift scenarios: the taxi already brakes for turns
+  (`TaxiCar.CORNER_SPEED`); when the next waypoint is a turn and the taxi is
+  within `CORNER_TRIGGER_DISTANCE` (10 m) of it, `_corner_due()` triggers
+  `_start_corner()`. If `gear > CORNER_GEAR` (2), it runs a forced minigame
+  (`forced_corner`, label `CURVA`); success sets `gear = CORNER_GEAR` and
+  recomputes RPM, failure stalls like a normal miss. If already in 1st or
+  2nd it is skipped. `corner_consumed_index` prevents re-triggering on the
+  same turn and is reset on `_plan_scenarios()`, `_on_route_end()` and
+  `_restart()`. Stop scenarios and corner scenarios never overlap: both
+  triggers require `scenario_state == NONE` and `not shift_active`.
 - Every success increments `combo` (`best_combo`), and a perfect clear sets
-  `perfect_flash` and scores `PERFECT_SCORE + combo * 2`.
-- `trip_clock` runs during `TO_DROPOFF`; `projected_fare()` blends the par
-  time (`TRIP_TARGET`) and combo into the paid fare in `_finish_exiting()`.
+  `perfect_flash` and scores `PERFECT_SCORE + combo * 2`. The chain resets when
+  the paid delivery finishes in `_finish_exiting()`.
+- `trip_clock` runs during `TO_DROPOFF`; `trip_target()` is route-length aware
+  (`TRIP_TARGET_BASE + blocks * TRIP_TARGET_PER_BLOCK`), and
+  `projected_fare()` blends the par time and combo (`FARE_PER_COMBO`) into the
+  paid fare in `_finish_exiting()`.
 - Death cinematics can be skipped with ENTER / R (`_is_failing()`).
 - HUD uses the Silkscreen pixel fonts in `res://Sprites/fonts/`.
 
@@ -44,32 +64,41 @@ crossing. They are built in code (no external art) and appear in the order
 
 Scenario flow, all in `ShiftTaxiGame`:
 
-1. `_set_route()` calls `_plan_scenarios()`: picks a cell at
-   `rng.randi_range(3, path.size() - 2)` (nothing if `path.size() < 6`),
-   stores `scenario_path_index`, `scenario_cell`, `scenario_stop`
+1. `_set_route()` calls `_plan_scenarios()`: picks a **straight** cell from
+   `3..path.size() - 2` (`_turn_at(index) == false`; falls back to any cell if
+   none; nothing if `path.size() < 6`), stores `scenario_path_index`,
+   `scenario_cell`, `scenario_forward`, `scenario_stop`
    (cell – forward × `TaxiCar.STOP_GAP`) and `scenario_release`
    (cell + forward × `CityMap.STEP * 0.5`), and spawns a `RoadScenario`
    rotated to face the taxi.
-2. `SCENARIO_TRIGGER_CELLS` (2) cells before that index `_drive()` calls
-   `_start_scenario()`, which sets `ScenarioState.APPROACH` and runs
+2. While a scenario is pending and the taxi is still before the stop line,
+   `_scenario_approach_limit()` caps `taxi.speed_limit` to
+   `sqrt(2 * TaxiCar.BRAKE * distance_to_stop)` so the taxi arrives braking.
+   `_scenario_due()` fires when the flat distance from the taxi to
+   `scenario_stop` is `<= SCENARIO_TRIGGER_DISTANCE` (14 m). `_drive()` then
+   calls `_start_scenario()`, which sets `ScenarioState.APPROACH` and runs
    `_begin_minigame(true)` — a **forced** minigame (`shift_forced`). The
-   start is deferred while a normal minigame is active. If the taxi is
-   already past the cell (dragged by a stall), `_skip_scenario()` frees the
-   prop and clears the plan instead.
+   start is deferred while a normal minigame is active. If the taxi crosses
+   the stop line before clearing the scenario (`_past_scenario_stop()`), e.g.
+   dragged by a coasting stall from a missed gear change, `_scenario_fail()`
+   ends the run (`FAIL_SCENARIO`); scenarios are never skipped.
 3. `_update_scenario(delta, real_delta)` drives through the remaining
-   waypoints with `TaxiCar.drive_to()`, braking the taxi to `scenario_stop`
-   while the forced minigame runs.
+   waypoints with `TaxiCar.drive_to()` and brakes along the normal braking
+   curve to `scenario_stop` while the forced minigame runs.
 4. Winning the forced minigame calls `_shift_success()` → `_resolve_scenario()`
-   (`scenario_ready = true`, gear 1). The taxi then **rolls** toward
-   `scenario_release` capped by `CREEP_SPEED` (rolling stop: it does not need
-   to freeze on the line). Within `SCENARIO_LINE_REACHED` (1.6 m) of
-   `scenario_stop`, `_begin_scenario_wait()` enters `ScenarioState.WAITING`,
-   starts the pedestrian crossing and counts `SCENARIO_WAITS[kind]` seconds.
+   (`scenario_ready = true`, gear 1). The taxi keeps approaching the line
+   without the creep cap; only within `SCENARIO_LINE_REACHED` (1.6 m) of
+   `scenario_stop` does `_begin_scenario_wait()` verify `gear == 1` (otherwise
+   `_scenario_fail()`), enter `ScenarioState.WAITING`, start the pedestrian
+   crossing and count `SCENARIO_WAITS[kind]` seconds.
+   During WAITING the taxi rolls toward `scenario_release` capped by
+   `CREEP_SPEED` (3.0 m/s), slow enough to stay short of the scenario cell.
    Failing or timing out the forced minigame calls `_shift_miss()` →
    `_scenario_fail()` → `phase = "FAIL_SCENARIO"` and game over.
 5. `_clear_scenario()` restores free driving, turns the light green and retires
    the plan (`scenario_path_index = -1`), otherwise `_scenario_due()` would
-   re-trigger the same scenario forever. `_on_route_end()` / `_restart()` free
+   re-trigger the same scenario forever. The taxi is still before the cell, so
+   normal `_drive()` resumes cleanly. `_on_route_end()` / `_restart()` free
    the prop (`_plan_scenarios()` also frees the previous one).
 
 While `scenario_state != ScenarioState.NONE` (or `shift_active`), the over-rev

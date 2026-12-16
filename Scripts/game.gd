@@ -23,27 +23,30 @@ const GEAR_TOP_SPEEDS: Array[float] = [0.0, 8.0, 12.0, 16.0, 20.0, TaxiCar.SPEED
 const IDLE_RPM: float = 850.0
 const MAX_RPM: float = 7200.0
 const MIN_SHIFT_RPM: float = 3500.0
-const GOOD_SHIFT_RPM: float = 4200.0
+const GOOD_SHIFT_RPM: float = 5200.0
 const DAMAGE_RPM: float = 6550.0
 const MINIGAME_TIME_SCALE: float = 0.18
 const DOUBLE_TARGETS: Array[float] = [0.30, 0.72]
 const DOUBLE_TOLERANCE: float = 0.055
+const DOUBLE_PERFECT_ACCURACY: float = 0.65
 const SAVE_FILE: String = "user://shift_taxi_record.json"
 const MINIGAMES: Array[String] = ["TIMING", "SEQUENCE", "CHARGE", "DOUBLE"]
 const SEQUENCE_KEYS: Array[int] = [KEY_A, KEY_S, KEY_D, KEY_F]
 
-# RITMO ARCADE: minijuegos cortos y fallos que cuestan tiempo, no la partida.
-const TIMING_TIME: float = 1.25
-const SEQUENCE_TIME: float = 1.9
-const CHARGE_TIME: float = 2.0
+# RITMO ARCADE: minijuegos con margen de reaccion y fallos que cuestan tiempo, no la partida.
+const TIMING_TIME: float = 1.8
+const SEQUENCE_TIME: float = 2.8
+const CHARGE_TIME: float = 2.6
 const CHARGE_RATE: float = 0.55
-const DOUBLE_TIME: float = 1.65
+const DOUBLE_TIME: float = 2.3
 const SHIFT_WIDTH_MIN: float = 0.13
 const SHIFT_WIDTH_MAX: float = 0.17
 const PERFECT_ACCURACY: float = 0.6
 const STALL_TIME: float = 1.5
 const FAIL_CLOCK: float = 1.2
 const SCENARIO_FAIL_CLOCK: float = 1.5
+# Margen en regimen rojo antes de romper el motor: da tiempo a pulsar E.
+const OVERREV_GRACE_TIME: float = 1.2
 const GOOD_SCORE: int = 15
 const PERFECT_SCORE: int = 30
 
@@ -53,21 +56,26 @@ const ROUTE_MAX_BLOCKS: int = 8
 const ROUTE_MIN_SEGMENT: int = 2
 const ROUTE_MAX_SEGMENT: int = 3
 
-# TARIFA: par en TRIP_TARGET segundos, bonus por rapidez y por cadena.
-const TRIP_TARGET: float = 15.0
+# TARIFA: par segun la longitud de la ruta, bonus por rapidez y por cadena.
+const TRIP_TARGET_BASE: float = 14.0
+const TRIP_TARGET_PER_BLOCK: float = 2.0
 const FARE_PAR: int = 40
 const FARE_MIN: int = 12
 const FARE_MAX: int = 82
 const FARE_PER_SECOND: float = 2.0
-const FARE_PER_COMBO: int = 4
+const FARE_PER_COMBO: int = 2
 
 # ESCENARIOS URBANOS: aparecen en la ruta y obligan a reducir a primera.
 enum ScenarioState { NONE, APPROACH, WAITING }
 
-const SCENARIO_TRIGGER_CELLS: int = 2
-const CREEP_SPEED: float = 6.0
+const SCENARIO_TRIGGER_DISTANCE: float = 14.0
+const CREEP_SPEED: float = 3.0
 const SCENARIO_LINE_REACHED: float = 1.6
 const SCENARIO_WAITS: Array[float] = [1.4, 0.8, 1.2]
+const GEAR_ORDINALS: Array[String] = ["", "PRIMERA", "SEGUNDA", "TERCERA", "CUARTA", "QUINTA"]
+const CORNER_LABEL: String = "CURVA"
+const CORNER_GEAR: int = 2
+const CORNER_TRIGGER_DISTANCE: float = 10.0
 const SCENARIO_LABELS: Array[String] = [
 	"SEMÁFORO EN ROJO",
 	"SEÑAL DE ALTO",
@@ -155,6 +163,7 @@ var scenario_path_index: int = -1
 var scenario_cell: Vector2i = Vector2i.ZERO
 var scenario_stop: Vector3 = Vector3.ZERO
 var scenario_release: Vector3 = Vector3.ZERO
+var scenario_forward: Vector3 = Vector3(0.0, 0.0, -1.0)
 var scenario_timer: float = 0.0
 var scenario_wait: float = 0.0
 var scenario_label: String = ""
@@ -162,6 +171,8 @@ var scenario_hint: String = ""
 var scenario_cycle: int = 0
 var scenario_ready: bool = false
 var shift_forced: bool = false
+var forced_corner: bool = false
+var corner_consumed_index: int = -1
 
 func _ready() -> void:
 	rng.randomize()
@@ -327,6 +338,8 @@ func _process(delta: float) -> void:
 
 	if _is_driving():
 		taxi.speed_limit = GEAR_TOP_SPEEDS[clampi(gear, 1, GEAR_TOP_SPEEDS.size() - 1)]
+		if scenario_state == ScenarioState.NONE:
+			taxi.speed_limit = minf(taxi.speed_limit, _scenario_approach_limit())
 		_drive(delta * focus_scale, delta)
 		if _is_driving():
 			rpm = minf(IDLE_RPM + speed * RATIOS[gear], MAX_RPM)
@@ -338,7 +351,7 @@ func _process(delta: float) -> void:
 				if (scenario_state == ScenarioState.NONE and not shift_active
 						and gear < 5 and rpm >= DAMAGE_RPM):
 					late_clock += delta
-					if late_clock > 0.42:
+					if late_clock > OVERREV_GRACE_TIME:
 						_blow_engine()
 				else:
 					late_clock = 0.0
@@ -377,18 +390,29 @@ func _drive(delta: float, real_delta: float) -> void:
 	if stall_clock > 0.0:
 		stall_clock = maxf(0.0, stall_clock - real_delta)
 		taxi.coast(delta)
+		_resync_route_after_coast()
+		if scenario_path_index >= 0 and _past_scenario_stop():
+			stall_clock = 0.0
+			_scenario_fail()
+			return
+		if path_index >= path.size():
+			stall_clock = 0.0
+			_on_route_end()
+			return
 		city.stream_around(taxi.position)
 		return
+	if scenario_state == ScenarioState.NONE and scenario_path_index >= 0 and _past_scenario_stop():
+		_scenario_fail()
+		return
 	if scenario_state == ScenarioState.NONE and not shift_active and _scenario_due():
-		if path_index >= scenario_path_index:
-			_skip_scenario()
-		else:
-			_start_scenario()
+		_start_scenario()
 	if scenario_state != ScenarioState.NONE:
 		_update_scenario(delta, real_delta)
 		city.stream_around(taxi.position)
 		if scenario_state != ScenarioState.NONE:
 			return
+	if scenario_state == ScenarioState.NONE and not shift_active and _corner_due():
+		_start_corner()
 	if path_index >= path.size():
 		_on_route_end()
 		return
@@ -435,7 +459,27 @@ func _passed_waypoint(point: Vector3, previous: Vector3) -> bool:
 	offset.y = 0.0
 	return offset.dot(leg) >= 0.0
 
+## Durante una calada el taxi rueda recto: da por pasados los puntos de ruta
+## que ya dejo atras para no obligarle a dar marcha atras al recuperar el motor.
+func _resync_route_after_coast() -> void:
+	while path_index < path.size():
+		var point: Vector3 = city.grid_pos(path[path_index])
+		var previous: Vector3 = city.grid_pos(path[path_index - 1])
+		var offset: Vector3 = taxi.position - point
+		offset.y = 0.0
+		var arrived: bool = offset.length() < TaxiCar.ARRIVAL_RADIUS
+		var passed: bool = _passed_waypoint(point, previous)
+		if not arrived and not passed:
+			break
+		if path_index == path.size() - 1:
+			taxi.position = Vector3(point.x, taxi.position.y, point.z)
+		current_grid = path[path_index]
+		path_index += 1
+		_update_gps_path()
+
 func _start_shift() -> void:
+	if stall_clock > 0.0:
+		return
 	if scenario_state != ScenarioState.NONE:
 		_notify("PRIMERO SUPERA EL ALTO", 1.6)
 		return
@@ -453,6 +497,8 @@ func _start_shift() -> void:
 func _begin_minigame(forced: bool) -> void:
 	shift_active = true
 	shift_forced = forced
+	if not forced:
+		forced_corner = false
 	minigame_elapsed = 0.0
 	shift_value = 0.0
 	hold_down = false
@@ -474,7 +520,10 @@ func _begin_minigame(forced: bool) -> void:
 		for i in range(3):
 			sequence.append(SEQUENCE_KEYS[rng.randi_range(0, SEQUENCE_KEYS.size() - 1)])
 	if forced:
-		_notify("¡%s! REDUCE CON EL MINIJUEGO" % scenario_label, 2.2)
+		if forced_corner:
+			_notify("¡%s! REDUCE A %s" % [CORNER_LABEL, GEAR_ORDINALS[CORNER_GEAR]], 2.2)
+		else:
+			_notify("¡%s! REDUCE CON EL MINIJUEGO" % scenario_label, 2.2)
 	else:
 		_notify("¡CAMBIO DE MARCHA! SUPERA EL MINIJUEGO", 1.8)
 
@@ -523,7 +572,7 @@ func _minigame_key(key_code: int) -> void:
 				elif shift_value > target + DOUBLE_TOLERANCE:
 					_shift_miss(false)
 				else:
-					if absf(shift_value - target) > DOUBLE_TOLERANCE * 0.45:
+					if absf(shift_value - target) > DOUBLE_TOLERANCE * DOUBLE_PERFECT_ACCURACY:
 						dual_perfect = false
 					dual_hits += 1
 					_sound(SFX_SUCCESS)
@@ -554,6 +603,15 @@ func _shift_success(perfect: bool = false) -> void:
 		score += GOOD_SCORE
 	if shift_forced:
 		shift_forced = false
+		if forced_corner:
+			forced_corner = false
+			gear = CORNER_GEAR
+			rpm = minf(IDLE_RPM + speed * RATIOS[gear], MAX_RPM)
+			late_clock = 0.0
+			score += 20
+			_sound(SFX_SUCCESS)
+			_notify("¡CURVA SUPERADA! MARCHA %d" % gear, 1.8)
+			return
 		gear = 1
 		rpm = IDLE_RPM
 		late_clock = 0.0
@@ -571,8 +629,11 @@ func _shift_success(perfect: bool = false) -> void:
 ## Nunca termina la partida; solo el sobre-régimen y saltarse un alto lo hacen.
 func _shift_miss(early: bool) -> void:
 	if shift_forced:
-		_scenario_fail()
-		return
+		if not forced_corner:
+			_scenario_fail()
+			return
+		shift_forced = false
+		forced_corner = false
 	if not _is_driving():
 		return
 	shift_active = false
@@ -599,9 +660,52 @@ func _blow_engine() -> void:
 
 # ESCENARIOS
 
+## Limite de velocidad para llegar frenando a la linea del escenario pendiente.
+## Fuera de juego cuando el escenario ya arranco o el taxi lo supero.
+func _scenario_approach_limit() -> float:
+	if scenario_path_index < 0 or not is_instance_valid(scenario):
+		return INF
+	var offset: Vector3 = taxi.position - scenario_stop
+	offset.y = 0.0
+	if offset.dot(scenario_forward) > 0.0:
+		return INF
+	return sqrt(2.0 * TaxiCar.BRAKE * offset.length())
+
+## Dispara el minijuego forzado cuando el taxi ya esta cerca de la linea de parada
+## (y todavia no la ha rebasado).
 func _scenario_due() -> bool:
-	return (scenario_path_index >= 0 and is_instance_valid(scenario)
-		and path_index >= scenario_path_index - SCENARIO_TRIGGER_CELLS)
+	if scenario_path_index < 0 or not is_instance_valid(scenario):
+		return false
+	var offset: Vector3 = taxi.position - scenario_stop
+	offset.y = 0.0
+	return offset.dot(scenario_forward) <= 0.0 and offset.length() <= SCENARIO_TRIGGER_DISTANCE
+
+## Las curvas tambien son escenarios: al acercarse a un giro con una marcha
+## demasiado alta se lanza un minijuego forzado para reducir a `CORNER_GEAR`.
+func _corner_due() -> bool:
+	if path_index <= 0 or path_index >= path.size():
+		return false
+	if corner_consumed_index == path_index or not _turn_at(path_index):
+		return false
+	var point: Vector3 = city.grid_pos(path[path_index])
+	var offset: Vector3 = taxi.position - point
+	offset.y = 0.0
+	return offset.length() <= CORNER_TRIGGER_DISTANCE
+
+func _start_corner() -> void:
+	corner_consumed_index = path_index
+	if gear <= CORNER_GEAR:
+		return
+	forced_corner = true
+	_begin_minigame(true)
+
+## Cierto si el taxi ya rebaso la linea de parada del escenario pendiente.
+## Si ocurre antes de resolver el alto (por ejemplo, porque una calada lo
+## arrastro), se considera saltarse el escenario y termina la partida.
+func _past_scenario_stop() -> bool:
+	var offset: Vector3 = taxi.position - scenario_stop
+	offset.y = 0.0
+	return offset.dot(scenario_forward) > 0.0
 
 func _start_scenario() -> void:
 	scenario_state = ScenarioState.APPROACH
@@ -612,8 +716,8 @@ func _start_scenario() -> void:
 ## Lleva el taxi hasta la linea del escenario y espera a que se despeje.
 ## `delta` es el tiempo de conduccion (ralentizado en minijuegos); `real_delta`
 ## mantiene la espera del escenario a tiempo real.
-## Si el minijuego ya esta resuelto rueda a velocidad de paso: el alto no exige
-## frenar en seco, solo reducir.
+## Antes de la linea frena con la curva normal; solo durante la espera rueda
+## a `CREEP_SPEED`, lo justo para no atravesar el cruce antes de tiempo.
 func _update_scenario(delta: float, real_delta: float) -> void:
 	while path_index < path.size() and path_index < scenario_path_index:
 		var point: Vector3 = city.grid_pos(path[path_index])
@@ -637,7 +741,7 @@ func _update_scenario(delta: float, real_delta: float) -> void:
 			and taxi.position.distance_to(scenario_stop) <= SCENARIO_LINE_REACHED):
 		_begin_scenario_wait()
 	var target: Vector3 = scenario_stop
-	if scenario_ready:
+	if scenario_state == ScenarioState.WAITING:
 		taxi.speed_limit = minf(taxi.speed_limit, CREEP_SPEED)
 		target = scenario_release
 	taxi.drive_to(target, taxi.position.distance_to(target), false, delta)
@@ -652,8 +756,11 @@ func _resolve_scenario() -> void:
 	scenario_ready = true
 	_notify("¡ALTO CORRECTO! RUEDA HASTA LA LÍNEA", 1.6)
 
-## El taxi ya esta en la linea: empieza la espera real del escenario.
+## El taxi ya esta en la linea: sin primera metida el alto no se supera.
 func _begin_scenario_wait() -> void:
+	if gear != 1:
+		_scenario_fail()
+		return
 	scenario_state = ScenarioState.WAITING
 	scenario_timer = scenario_wait
 	if is_instance_valid(scenario):
@@ -671,22 +778,13 @@ func _clear_scenario() -> void:
 		scenario.turn_green()
 	_notify("VÍA LIBRE. ACELERA Y SUBE MARCHAS.", 1.6)
 
-## El taxi ya paso la linea (una calada larga lo arrastro): se retira el alto.
-func _skip_scenario() -> void:
-	scenario_state = ScenarioState.NONE
-	scenario_path_index = -1
-	scenario_ready = false
-	if is_instance_valid(scenario):
-		scenario.queue_free()
-	scenario = null
-	_notify("TE HAS SALTADO EL ALTO", 1.8)
-
 func _scenario_fail() -> void:
 	if not _is_driving():
 		return
 	shift_active = false
 	hold_down = false
 	shift_forced = false
+	forced_corner = false
 	scenario_ready = false
 	scenario_state = ScenarioState.NONE
 	combo = 0
@@ -707,10 +805,22 @@ func _plan_scenarios() -> void:
 	scenario_path_index = -1
 	scenario_timer = 0.0
 	scenario_ready = false
+	scenario_forward = Vector3(0.0, 0.0, -1.0)
 	shift_forced = false
+	forced_corner = false
+	corner_consumed_index = -1
 	if path.size() < 6:
 		return
-	var index: int = rng.randi_range(3, path.size() - 2)
+	var straight: Array[int] = []
+	var any_cell: Array[int] = []
+	for candidate: int in range(3, path.size() - 1):
+		any_cell.append(candidate)
+		if not _turn_at(candidate):
+			straight.append(candidate)
+	var candidates: Array[int] = straight if not straight.is_empty() else any_cell
+	if candidates.is_empty():
+		return
+	var index: int = candidates[rng.randi_range(0, candidates.size() - 1)]
 	scenario_path_index = index
 	scenario_cell = path[index]
 	var next_kind: int = scenario_cycle % SCENARIO_LABELS.size()
@@ -727,6 +837,7 @@ func _plan_scenarios() -> void:
 	scenario_hint = SCENARIO_HINTS[scenario_kind]
 	var ahead: Vector2i = path[index] - path[index - 1]
 	var forward: Vector3 = Vector3(float(ahead.x), 0.0, float(ahead.y)).normalized()
+	scenario_forward = forward
 	scenario_stop = city.grid_pos(scenario_cell) - forward * TaxiCar.STOP_GAP
 	scenario_release = city.grid_pos(scenario_cell) + forward * (CityMap.STEP * 0.5)
 	scenario = RoadScenario.new()
@@ -749,8 +860,11 @@ func _on_route_end() -> void:
 	late_clock = 0.0
 	shift_active = false
 	shift_forced = false
+	forced_corner = false
+	corner_consumed_index = -1
 	scenario_state = ScenarioState.NONE
 	scenario_path_index = -1
+	scenario_timer = 0.0
 	scenario_ready = false
 	if phase == "TO_PICKUP":
 		_start_boarding()
@@ -832,8 +946,8 @@ func _start_boarding() -> void:
 	#passenger.set_state(&"ENTERING")
 	active_animation = create_tween()
 	active_animation.tween_property(door, "rotation:y", -1.13, 0.26)
-	active_animation.tween_property(passenger, "global_position", taxi.to_global(Vector3(1.75, 0, 0.42)), 0.62)
-	active_animation.tween_property(passenger, "global_position", taxi.to_global(Vector3(1.03, 0, 0.45)), 0.26)
+	active_animation.tween_property(passenger, "global_position", taxi.to_global(Vector3(2.0, 0, 0.42)), 0.62)
+	active_animation.tween_property(passenger, "global_position", taxi.to_global(Vector3(1.25, 0, 0.45)), 0.26)
 	active_animation.tween_callback(Callable(self, "_finish_boarding"))
 
 func _finish_boarding() -> void:
@@ -863,7 +977,7 @@ func _start_exiting() -> void:
 	active_animation = create_tween()
 	active_animation.tween_property(door, "rotation:y", -1.13, 0.24)
 	active_animation.tween_callback(Callable(self, "_detach_passenger"))
-	active_animation.tween_property(passenger, "global_position", taxi.to_global(Vector3(1.75, 0, 0.45)), 0.42)
+	active_animation.tween_property(passenger, "global_position", taxi.to_global(Vector3(2.0, 0, 0.45)), 0.42)
 	active_animation.tween_property(passenger, "global_position", taxi.passenger_exit.global_position, 0.60)
 	active_animation.tween_callback(Callable(self, "_finish_exiting"))
 
@@ -887,15 +1001,21 @@ func _finish_exiting() -> void:
 	var fare: int = projected_fare()
 	cash += fare
 	score += 100 + fare * 5
+	combo = 0
 	_save_record_if_better()
 	_notify("CARRERA %d COMPLETADA  +%d EUR" % [deliveries, fare], 2.4)
 	current_target_label = "BUSCANDO OTRO CLIENTE"
 	# No hay victoria tras un numero fijo: el siguiente viaje empieza siempre.
 	_new_pickup()
 
+## Tiempo par del viaje actual: crece con la longitud de la ruta.
+func trip_target() -> float:
+	var blocks: int = maxi(0, path.size() - 1)
+	return TRIP_TARGET_BASE + float(blocks) * TRIP_TARGET_PER_BLOCK
+
 ## Tarifa que se lleva el pasajero si llega ahora: rapidez + cadena de cambios.
 func projected_fare() -> int:
-	var time_bonus: float = (TRIP_TARGET - trip_clock) * FARE_PER_SECOND
+	var time_bonus: float = (trip_target() - trip_clock) * FARE_PER_SECOND
 	var total: int = int(round(FARE_PAR + time_bonus)) + combo * FARE_PER_COMBO
 	return clampi(total, FARE_MIN, FARE_MAX)
 
@@ -936,7 +1056,10 @@ func _restart() -> void:
 	scenario_path_index = -1
 	scenario_timer = 0.0
 	scenario_ready = false
+	scenario_forward = Vector3(0.0, 0.0, -1.0)
 	shift_forced = false
+	forced_corner = false
+	corner_consumed_index = -1
 	city.build_city(rng.randi_range(1, 2000000000))
 	current_grid = Vector2i.ZERO
 	taxi.reset_vehicle()

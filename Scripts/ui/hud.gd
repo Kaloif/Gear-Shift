@@ -366,16 +366,23 @@ func _draw_gauge() -> void:
 	var bar_dims: Vector2 = Vector2(208.0, 12.0)
 	draw_rect(Rect2(bar_pos - Vector2(1.0, 1.0), bar_dims + Vector2(2.0, 2.0)), EDGE)
 	draw_rect(Rect2(bar_pos, bar_dims), BG_DEEP)
-	var red_x: float = bar_pos.x + bar_dims.x * (6550.0 / 7200.0)
+	var red_x: float = bar_pos.x + bar_dims.x * (
+		ShiftTaxiGame.DAMAGE_RPM / ShiftTaxiGame.MAX_RPM)
 	draw_rect(Rect2(red_x, bar_pos.y, bar_pos.x + bar_dims.x - red_x, bar_dims.y),
 		Color(0.96, 0.45, 0.43, 0.16))
-	var ratio: float = clampf(game.rpm / 7200.0, 0.0, 1.0)
-	var fill_color: Color = RED if game.rpm >= 6050.0 else (MINT if game.rpm >= 3800.0 else GOLD)
+	var ratio: float = clampf(game.rpm / ShiftTaxiGame.MAX_RPM, 0.0, 1.0)
+	var fill_color: Color = GOLD
+	if game.rpm >= ShiftTaxiGame.DAMAGE_RPM:
+		fill_color = RED
+	elif game.rpm >= ShiftTaxiGame.GOOD_SHIFT_RPM:
+		fill_color = MINT
 	draw_rect(Rect2(bar_pos, Vector2(bar_dims.x * ratio, bar_dims.y)), fill_color)
 	for tick: int in range(1, 7):
-		var tx: float = bar_pos.x + bar_dims.x * (float(tick) * 1000.0 / 7200.0)
+		var tx: float = bar_pos.x + bar_dims.x * (
+			float(tick) * 1000.0 / ShiftTaxiGame.MAX_RPM)
 		draw_rect(Rect2(roundf(tx), bar_pos.y, 1.0, 4.0), Color(0.0, 0.0, 0.0, 0.35))
-	var good_x: float = bar_pos.x + bar_dims.x * (4200.0 / 7200.0)
+	var good_x: float = bar_pos.x + bar_dims.x * (
+		ShiftTaxiGame.GOOD_SHIFT_RPM / ShiftTaxiGame.MAX_RPM)
 	draw_rect(Rect2(roundf(good_x) - 1.0, bar_pos.y - 2.0, 2.0, bar_dims.y + 4.0), PAPER)
 	draw_rect(Rect2(roundf(good_x) - 3.0, bar_pos.y - 4.0, 6.0, 2.0), GOLD)
 	var cursor_x: float = _key_with_label("E", "CAMBIAR", Vector2(68.0, 322.0))
@@ -428,7 +435,9 @@ func _scenario_banner() -> void:
 			fraction = clampf(game.scenario_timer / game.scenario_wait, 0.0, 1.0)
 		_progress(Rect2(350.0, 326.0, 270.0, 10.0), fraction, accent)
 	else:
-		text("SUPERA EL MINIJUEGO PARA REDUCIR", Vector2(350.0, 318.0), 8, PAPER)
+		var approach_text: String = ("ALTO SUPERADO: RUEDA HASTA LA LÍNEA"
+			if game.scenario_ready else "SUPERA EL MINIJUEGO PARA REDUCIR")
+		text(approach_text, Vector2(350.0, 318.0), 8, PAPER)
 		var pulse: float = 0.35 + 0.65 * (sin(clock * 6.0) * 0.5 + 0.5)
 		_progress(Rect2(350.0, 326.0, 270.0, 10.0), pulse, accent)
 
@@ -602,12 +611,15 @@ func _menu() -> void:
 	keycap("ESPACIO", Vector2(key_x, row2_y), 8, MINT, PAPER)
 	key_x += space_dims.x + 6.0
 	text("JUGAR", Vector2(key_x, _vbaseline(row2_y, small.y, 8, true)), 8, PAPER)
-	text_center("CALADA = PIERDES TIEMPO.  SOBRERREVOLUCIÓN = FIN.", 320.0, 242.0, 8, RED)
-	text_center("SEMÁFORO / ALTO / PEATÓN: REDUCE A PRIMERA", 320.0, 256.0, 8, MINT)
+	text_center("CALADA = PIERDES TIEMPO.  SOBRERREVOLUCIÓN = FIN.", 320.0, 240.0, 8, RED)
+	text_center("SEMÁFORO / ALTO / PEATÓN: REDUCE A " + ShiftTaxiGame.GEAR_ORDINALS[1],
+		320.0, 253.0, 8, MINT)
+	text_center("CURVAS: REDUCE A " + ShiftTaxiGame.GEAR_ORDINALS[ShiftTaxiGame.CORNER_GEAR],
+		320.0, 266.0, 8, MINT)
 	text_center("RÉCORD: %d CARRERAS / %d PUNTOS" % [game.record_trips, game.record_score],
-		320.0, 270.0, 8, GOLD)
+		320.0, 279.0, 8, GOLD)
 	var pulse: float = sin(clock * 4.0) * 0.5 + 0.5
-	text_center("ENTER = EMPEZAR", 320.0, 303.0, 24, GOLD.lerp(GOLD_BRIGHT, pulse), true)
+	text_center("ENTER = EMPEZAR", 320.0, 310.0, 24, GOLD.lerp(GOLD_BRIGHT, pulse), true)
 
 # ---------------------------------------------------------------- minijuegos
 
@@ -619,8 +631,13 @@ func _minigame() -> void:
 	draw_set_transform(Vector2(0.0, slide))
 	panel(Vector2(84.0, 96.0), Vector2(472.0, 132.0), BG, EDGE, accent)
 	if forced:
-		text("ALTO: " + game.scenario_label, Vector2(100.0, 117.0), 16, GOLD, true)
-		text_right("REDUCE A PRIMERA", 540.0, 115.0, 8, MINT, true)
+		if game.forced_corner:
+			text(ShiftTaxiGame.CORNER_LABEL, Vector2(100.0, 117.0), 16, GOLD, true)
+			text_right("REDUCE A " + ShiftTaxiGame.GEAR_ORDINALS[ShiftTaxiGame.CORNER_GEAR],
+				540.0, 115.0, 8, MINT, true)
+		else:
+			text("ALTO: " + game.scenario_label, Vector2(100.0, 117.0), 16, GOLD, true)
+			text_right("REDUCE A " + ShiftTaxiGame.GEAR_ORDINALS[1], 540.0, 115.0, 8, MINT, true)
 	else:
 		text("CAMBIO DE MARCHA  %d > %d" % [game.gear, game.gear + 1],
 			Vector2(100.0, 117.0), 16, GOLD, true)
