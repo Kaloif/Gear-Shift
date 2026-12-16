@@ -18,6 +18,25 @@ minigames (`TIMING`, `SEQUENCE`, `CHARGE`, `DOUBLE`). The city is infinite:
 3x3 active chunks of 4x4 blocks, 30 m per cell, 120 m per chunk, rebuilt
 deterministically from a world seed. Look: low-poly PS1, 640x360.
 
+Pacing and feel:
+- Each gear has a top speed (`GEAR_TOP_SPEEDS`); `game.gd` writes
+  `taxi.speed_limit` every frame and the taxi smooths turns
+  (`CORNER_LOOKAHEAD`, `STEER_*`).
+- Minigames run in slow-motion (`MINIGAME_TIME_SCALE`, `focus_scale`):
+  `_drive(delta, real_delta)` receives scaled driving time plus real time;
+  `_tick_minigame()` and `scenario_timer` use real time.
+- Routes are short (`ROUTE_MIN/MAX_BLOCKS = 5/8`, segments `2/3`).
+- A normal minigame miss is a **soft fail**: `_shift_miss()` stalls the engine
+  for `STALL_TIME` (taxi coasts via `TaxiCar.coast()`, combo resets, no game
+  over). Only over-rev (`_blow_engine()` → `FAIL_LATE`) and a forced scenario
+  miss (`_scenario_fail()` → `FAIL_SCENARIO`) end the run.
+- Every success increments `combo` (`best_combo`), and a perfect clear sets
+  `perfect_flash` and scores `PERFECT_SCORE + combo * 2`.
+- `trip_clock` runs during `TO_DROPOFF`; `projected_fare()` blends the par
+  time (`TRIP_TARGET`) and combo into the paid fare in `_finish_exiting()`.
+- Death cinematics can be skipped with ENTER / R (`_is_failing()`).
+- HUD uses the Silkscreen pixel fonts in `res://Sprites/fonts/`.
+
 Every leg of the route also contains one **urban scenario** (`RoadScenario`)
 that forces a downshift to 1st gear: a red light, a stop sign or a pedestrian
 crossing. They are built in code (no external art) and appear in the order
@@ -26,26 +45,35 @@ crossing. They are built in code (no external art) and appear in the order
 Scenario flow, all in `ShiftTaxiGame`:
 
 1. `_set_route()` calls `_plan_scenarios()`: picks a cell at
-   `rng.randi_range(3, path.size() - 3)`, stores `scenario_path_index`,
-   `scenario_cell`, `scenario_stop` (cell – forward × `TaxiCar.STOP_GAP`) and
-   spawns a `RoadScenario` rotated to face the taxi.
-2. One cell before that index (`SCENARIO_TRIGGER_CELLS`) `_drive()` calls
+   `rng.randi_range(3, path.size() - 2)` (nothing if `path.size() < 6`),
+   stores `scenario_path_index`, `scenario_cell`, `scenario_stop`
+   (cell – forward × `TaxiCar.STOP_GAP`) and `scenario_release`
+   (cell + forward × `CityMap.STEP * 0.5`), and spawns a `RoadScenario`
+   rotated to face the taxi.
+2. `SCENARIO_TRIGGER_CELLS` (2) cells before that index `_drive()` calls
    `_start_scenario()`, which sets `ScenarioState.APPROACH` and runs
-   `_begin_minigame(true)` — a **forced** minigame (`shift_forced`).
-3. `_update_scenario()` drives through the remaining waypoints with
-   `TaxiCar.drive_to()`, stops exactly on `scenario_stop`, then enters
-   `ScenarioState.WAITING`: the pedestrian starts crossing and `scenario_timer`
-   counts `SCENARIO_WAITS[kind]` seconds down.
+   `_begin_minigame(true)` — a **forced** minigame (`shift_forced`). The
+   start is deferred while a normal minigame is active. If the taxi is
+   already past the cell (dragged by a stall), `_skip_scenario()` frees the
+   prop and clears the plan instead.
+3. `_update_scenario(delta, real_delta)` drives through the remaining
+   waypoints with `TaxiCar.drive_to()`, braking the taxi to `scenario_stop`
+   while the forced minigame runs.
 4. Winning the forced minigame calls `_shift_success()` → `_resolve_scenario()`
-   (gear 1, wait starts). Failing or timing out calls `_fail()` →
+   (`scenario_ready = true`, gear 1). The taxi then **rolls** toward
+   `scenario_release` capped by `CREEP_SPEED` (rolling stop: it does not need
+   to freeze on the line). Within `SCENARIO_LINE_REACHED` (1.6 m) of
+   `scenario_stop`, `_begin_scenario_wait()` enters `ScenarioState.WAITING`,
+   starts the pedestrian crossing and counts `SCENARIO_WAITS[kind]` seconds.
+   Failing or timing out the forced minigame calls `_shift_miss()` →
    `_scenario_fail()` → `phase = "FAIL_SCENARIO"` and game over.
 5. `_clear_scenario()` restores free driving, turns the light green and retires
    the plan (`scenario_path_index = -1`), otherwise `_scenario_due()` would
    re-trigger the same scenario forever. `_on_route_end()` / `_restart()` free
    the prop (`_plan_scenarios()` also frees the previous one).
 
-While `scenario_state != ScenarioState.NONE`, the over-rev damage check is
-skipped so emergency braking cannot destroy the engine.
+While `scenario_state != ScenarioState.NONE` (or `shift_active`), the over-rev
+damage check is skipped so emergency braking cannot destroy the engine.
 
 ## Scene / script map
 

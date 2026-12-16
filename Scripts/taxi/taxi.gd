@@ -7,6 +7,12 @@ const BRAKE: float = 5.1
 const SPEED_CAP: float = 23.0
 const ARRIVAL_RADIUS: float = 0.24
 const STOP_GAP: float = 3.6
+const CORNER_LOOKAHEAD: float = 3.5
+const CORNER_SPEED: float = 6.0
+const STEER_SPEED: float = 6.5
+const STEER_ALIGN_ANGLE: float = 0.35
+const STEER_GAIN: float = 6.0
+const MAX_TURN_RATE: float = 2.4
 
 @onready var character_model: TaxiBody = $CharacterModel
 @onready var camera: Camera3D = $Camera3D
@@ -16,6 +22,7 @@ const STOP_GAP: float = 3.6
 @onready var passenger_exit: Marker3D = $PassengerExit
 
 var speed: float = 0.0
+var speed_limit: float = SPEED_CAP
 
 
 func _ready() -> void:
@@ -23,38 +30,47 @@ func _ready() -> void:
 
 
 ## Avanza hacia el siguiente punto de ruta. Devuelve true al alcanzar el waypoint.
-## speed_limit permite rodar despacio (por ejemplo al pasar un alto ya resuelto).
+## Gira con velocidad angular limitada y avanza mirando hacia delante, asi que
+## las curvas salen en arco y el coche frena antes de cada giro.
 func drive_to(point: Vector3, remaining_distance: float, turning_ahead: bool,
-		delta: float, speed_limit: float = SPEED_CAP) -> bool:
+		delta: float) -> bool:
 	var heading: Vector3 = point - global_position
 	heading.y = 0.0
-	if heading.length() < ARRIVAL_RADIUS:
+	var distance: float = heading.length()
+	if distance < ARRIVAL_RADIUS:
 		global_position = point
 		return true
 
 	var desired: float = minf(speed_limit, sqrt(2.0 * BRAKE * remaining_distance))
 	if turning_ahead:
-		desired = minf(desired, sqrt(2.0 * BRAKE * (heading.length() + 4.0)))
+		var to_corner: float = maxf(0.0, distance - CORNER_LOOKAHEAD)
+		desired = minf(desired,
+			sqrt(CORNER_SPEED * CORNER_SPEED + 2.0 * BRAKE * to_corner))
+
+	var direction: Vector3 = heading / distance
+	var desired_yaw: float = atan2(-direction.x, -direction.z)
+	var angle_diff: float = wrapf(desired_yaw - rotation.y, -PI, PI)
+	if absf(angle_diff) > STEER_ALIGN_ANGLE:
+		desired = minf(desired, STEER_SPEED)
 
 	if speed < desired:
 		speed = move_toward(speed, desired, ACCEL * delta)
 	else:
 		speed = move_toward(speed, desired, BRAKE * delta)
 
-	var direction: Vector3 = heading.normalized()
-	rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z),
-		minf(1.0, delta * 4.5))
-	global_position += direction * minf(heading.length(), speed * delta)
+	var steer_rate: float = clampf(angle_diff * STEER_GAIN,
+		-MAX_TURN_RATE, MAX_TURN_RATE)
+	rotation.y = wrapf(rotation.y + steer_rate * delta, -PI, PI)
+	var forward: Vector3 = Vector3(-sin(rotation.y), 0.0, -cos(rotation.y))
+	global_position += forward * minf(distance, speed * delta)
 	return false
 
 
-## Calada: el coche rueda sin motor, perdiendo velocidad en linea recta.
+## Calada: el coche rueda sin motor por su rumbo actual, perdiendo velocidad.
 func coast(delta: float) -> void:
 	speed = move_toward(speed, 0.0, BRAKE * 1.2 * delta)
-	var forward: Vector3 = -global_transform.basis.z
-	forward.y = 0.0
-	if forward.length_squared() > 0.0001:
-		global_position += forward.normalized() * speed * delta
+	var forward: Vector3 = Vector3(-sin(rotation.y), 0.0, -cos(rotation.y))
+	global_position += forward * speed * delta
 
 
 func set_gps_texture(texture: Texture2D) -> void:
@@ -81,6 +97,7 @@ func unmount_passenger(passenger: Node3D, new_parent: Node) -> void:
 
 func reset_vehicle() -> void:
 	speed = 0.0
+	speed_limit = SPEED_CAP
 	position = Vector3.ZERO
 	rotation = Vector3.ZERO
 	door.rotation = Vector3.ZERO
