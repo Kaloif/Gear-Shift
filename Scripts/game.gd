@@ -26,11 +26,42 @@ const SAVE_FILE: String = "user://shift_taxi_record.json"
 const MINIGAMES: Array[String] = ["TIMING", "SEQUENCE", "CHARGE", "DOUBLE"]
 const SEQUENCE_KEYS: Array[int] = [KEY_A, KEY_S, KEY_D, KEY_F]
 
+# RITMO ARCADE: minijuegos cortos y fallos que cuestan tiempo, no la partida.
+const TIMING_TIME: float = 1.25
+const SEQUENCE_TIME: float = 1.9
+const CHARGE_TIME: float = 2.0
+const CHARGE_RATE: float = 0.55
+const DOUBLE_TIME: float = 1.65
+const SHIFT_WIDTH_MIN: float = 0.13
+const SHIFT_WIDTH_MAX: float = 0.17
+const PERFECT_ACCURACY: float = 0.6
+const STALL_TIME: float = 1.5
+const FAIL_CLOCK: float = 1.2
+const SCENARIO_FAIL_CLOCK: float = 1.5
+const GOOD_SCORE: int = 15
+const PERFECT_SCORE: int = 30
+
+# RUTAS CORTAS: menos rectas largas, mas curvas y mas cambios por carrera.
+const ROUTE_MIN_BLOCKS: int = 5
+const ROUTE_MAX_BLOCKS: int = 8
+const ROUTE_MIN_SEGMENT: int = 2
+const ROUTE_MAX_SEGMENT: int = 3
+
+# TARIFA: par en TRIP_TARGET segundos, bonus por rapidez y por cadena.
+const TRIP_TARGET: float = 15.0
+const FARE_PAR: int = 40
+const FARE_MIN: int = 12
+const FARE_MAX: int = 82
+const FARE_PER_SECOND: float = 2.0
+const FARE_PER_COMBO: int = 4
+
 # ESCENARIOS URBANOS: aparecen en la ruta y obligan a reducir a primera.
 enum ScenarioState { NONE, APPROACH, WAITING }
 
-const SCENARIO_TRIGGER_CELLS: int = 1
-const SCENARIO_WAITS: Array[float] = [3.0, 1.8, 2.8]
+const SCENARIO_TRIGGER_CELLS: int = 2
+const CREEP_SPEED: float = 6.0
+const SCENARIO_LINE_REACHED: float = 1.6
+const SCENARIO_WAITS: Array[float] = [1.4, 0.8, 1.2]
 const SCENARIO_LABELS: Array[String] = [
 	"SEMAFORO EN ROJO",
 	"SENAL DE ALTO",
@@ -94,10 +125,16 @@ var sequence: Array[int] = []
 var sequence_index: int = 0
 var hold_down: bool = false
 var dual_hits: int = 0
+var dual_perfect: bool = true
+
+var combo: int = 0
+var best_combo: int = 0
+var perfect_flash: float = 0.0
+var trip_clock: float = 0.0
+var stall_clock: float = 0.0
 
 var failure_clock: float = 0.0
 var late_clock: float = 0.0
-var failed_early: bool = false
 var end_reason: String = ""
 var message: String = ""
 var message_timer: float = 0.0
@@ -110,12 +147,13 @@ var scenario_kind: RoadScenario.Kind = RoadScenario.Kind.RED_LIGHT
 var scenario_path_index: int = -1
 var scenario_cell: Vector2i = Vector2i.ZERO
 var scenario_stop: Vector3 = Vector3.ZERO
+var scenario_release: Vector3 = Vector3.ZERO
 var scenario_timer: float = 0.0
 var scenario_wait: float = 0.0
 var scenario_label: String = ""
 var scenario_hint: String = ""
 var scenario_cycle: int = 0
-var scenario_started: bool = false
+var scenario_ready: bool = false
 var shift_forced: bool = false
 
 func _ready() -> void:
@@ -240,9 +278,14 @@ func _input(event: InputEvent) -> void:
 	if key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER:
 		if phase == "MENU" or phase == "GAME_OVER":
 			_restart()
+		elif _is_failing():
+			_end_game()
 		return
-	if key.keycode == KEY_R and phase == "GAME_OVER":
-		_restart()
+	if key.keycode == KEY_R:
+		if phase == "GAME_OVER":
+			_restart()
+		elif _is_failing():
+			_end_game()
 		return
 	if not _is_driving():
 		return
@@ -255,6 +298,10 @@ func _input(event: InputEvent) -> void:
 func _is_driving() -> bool:
 	return phase == "TO_PICKUP" or phase == "TO_DROPOFF"
 
+## Fases de derrota que se pueden saltar con ENTER o R.
+func _is_failing() -> bool:
+	return phase == "FAIL_LATE" or phase == "FAIL_SCENARIO"
+
 func _process(delta: float) -> void:
 	if phase == "PAUSE":
 		if engine_player != null:
@@ -265,34 +312,33 @@ func _process(delta: float) -> void:
 		engine_player.volume_db = -17.0 if _is_driving() else -29.0
 	if message_timer > 0.0:
 		message_timer = maxf(0.0, message_timer - delta)
+	if perfect_flash > 0.0:
+		perfect_flash = maxf(0.0, perfect_flash - delta)
 
 	if _is_driving():
 		_drive(delta)
 		if _is_driving():
 			rpm = 850.0 + speed * RATIOS[gear]
+			if phase == "TO_DROPOFF":
+				trip_clock += delta
 			if shift_active:
 				_tick_minigame(delta)
 			if _is_driving():
 				if scenario_state == ScenarioState.NONE and gear < 5 and rpm >= DAMAGE_RPM:
 					late_clock += delta
 					if late_clock > 0.42:
-						_fail(false)
+						_blow_engine()
 				else:
 					late_clock = 0.0
-	elif phase == "FAIL_EARLY" or phase == "FAIL_LATE" or phase == "FAIL_SCENARIO":
+	elif _is_failing():
 		failure_clock -= delta
 		shake_clock += delta
 		var amount: float = 0.080
-		if phase == "FAIL_EARLY":
-			amount = 0.045
-		elif phase == "FAIL_SCENARIO":
+		if phase == "FAIL_SCENARIO":
 			amount = 0.130
 		camera.position.x = -0.42 + sin(shake_clock * 46.0) * amount
 		camera.rotation_degrees.z = sin(shake_clock * 40.0) * 2.3
-		if phase == "FAIL_EARLY":
-			speed = move_toward(speed, 0.0, 7.0 * delta)
-			rpm = move_toward(rpm, 0.0, 2100.0 * delta)
-		elif phase == "FAIL_SCENARIO":
+		if phase == "FAIL_SCENARIO":
 			speed = move_toward(speed, 0.0, 14.0 * delta)
 			rpm = move_toward(rpm, 850.0, 2400.0 * delta)
 		else:
@@ -316,8 +362,16 @@ func _process(delta: float) -> void:
 		gps.queue_redraw()
 
 func _drive(delta: float) -> void:
-	if scenario_state == ScenarioState.NONE and _scenario_due():
-		_start_scenario()
+	if stall_clock > 0.0:
+		stall_clock = maxf(0.0, stall_clock - delta)
+		taxi.coast(delta)
+		city.stream_around(taxi.position)
+		return
+	if scenario_state == ScenarioState.NONE and not shift_active and _scenario_due():
+		if path_index >= scenario_path_index:
+			_skip_scenario()
+		else:
+			_start_scenario()
 	if scenario_state != ScenarioState.NONE:
 		_update_scenario(delta)
 		city.stream_around(taxi.position)
@@ -356,10 +410,10 @@ func _start_shift() -> void:
 		_notify("YA ESTAS EN QUINTA", 1.5)
 		return
 	if rpm < MIN_SHIFT_RPM:
-		_fail(true)
+		_shift_miss(true)
 		return
 	if rpm >= DAMAGE_RPM:
-		_fail(false)
+		_blow_engine()
 		return
 	_begin_minigame(false)
 
@@ -370,10 +424,11 @@ func _begin_minigame(forced: bool) -> void:
 	shift_value = 0.0
 	hold_down = false
 	dual_hits = 0
+	dual_perfect = true
 	sequence.clear()
 	sequence_index = 0
 	shift_center = rng.randf_range(0.49, 0.65)
-	shift_width = rng.randf_range(0.10, 0.135)
+	shift_width = rng.randf_range(SHIFT_WIDTH_MIN, SHIFT_WIDTH_MAX)
 	var index: int = rng.randi_range(0, MINIGAMES.size() - 1)
 	if index == last_minigame:
 		index = (index + rng.randi_range(1, MINIGAMES.size() - 1)) % MINIGAMES.size()
@@ -381,7 +436,7 @@ func _begin_minigame(forced: bool) -> void:
 	minigame_kind = MINIGAMES[index]
 	if minigame_kind == "CHARGE":
 		shift_center = rng.randf_range(0.52, 0.69)
-		shift_width = 0.16
+		shift_width = SHIFT_WIDTH_MAX
 	elif minigame_kind == "SEQUENCE":
 		for i in range(3):
 			sequence.append(SEQUENCE_KEYS[rng.randi_range(0, SEQUENCE_KEYS.size() - 1)])
@@ -394,25 +449,25 @@ func _tick_minigame(delta: float) -> void:
 	minigame_elapsed += delta
 	match minigame_kind:
 		"TIMING":
-			shift_value = minigame_elapsed / 1.67
+			shift_value = minigame_elapsed / TIMING_TIME
 			if shift_value > shift_center + shift_width * 0.5:
-				_fail(false)
+				_shift_miss(false)
 		"SEQUENCE":
-			shift_value = minigame_elapsed / 2.35
-			if minigame_elapsed >= 2.35:
-				_fail(false)
+			shift_value = minigame_elapsed / SEQUENCE_TIME
+			if minigame_elapsed >= SEQUENCE_TIME:
+				_shift_miss(false)
 		"CHARGE":
 			if hold_down:
-				shift_value += delta * 0.72
+				shift_value += delta * CHARGE_RATE
 				if shift_value > shift_center + shift_width * 0.5:
-					_fail(false)
-			if minigame_elapsed > 2.7:
-				_fail(false)
+					_shift_miss(false)
+			if minigame_elapsed > CHARGE_TIME:
+				_shift_miss(false)
 		"DOUBLE":
-			shift_value = minigame_elapsed / 2.15
+			shift_value = minigame_elapsed / DOUBLE_TIME
 			var next_target: float = DOUBLE_TARGETS[mini(dual_hits, DOUBLE_TARGETS.size() - 1)]
 			if shift_value > next_target + DOUBLE_TOLERANCE:
-				_fail(false)
+				_shift_miss(false)
 
 func _minigame_key(key_code: int) -> void:
 	match minigame_kind:
@@ -424,35 +479,46 @@ func _minigame_key(key_code: int) -> void:
 				if key_code == sequence[sequence_index]:
 					sequence_index += 1
 					if sequence_index >= sequence.size():
-						_shift_success()
+						_shift_success(minigame_elapsed <= SEQUENCE_TIME * 0.55)
 				else:
-					_fail(true)
+					_shift_miss(true)
 		"DOUBLE":
 			if key_code == KEY_SPACE:
 				var target: float = DOUBLE_TARGETS[mini(dual_hits, DOUBLE_TARGETS.size() - 1)]
 				if shift_value < target - DOUBLE_TOLERANCE:
-					_fail(true)
+					_shift_miss(true)
 				elif shift_value > target + DOUBLE_TOLERANCE:
-					_fail(false)
+					_shift_miss(false)
 				else:
+					if absf(shift_value - target) > DOUBLE_TOLERANCE * 0.45:
+						dual_perfect = false
 					dual_hits += 1
 					_sound(SFX_SUCCESS)
 					if dual_hits >= 2:
-						_shift_success()
+						_shift_success(dual_perfect)
 
 func _judge_value(value: float) -> void:
 	if not shift_active:
 		return
-	if value < shift_center - shift_width * 0.5:
-		_fail(true)
-	elif value > shift_center + shift_width * 0.5:
-		_fail(false)
+	var edge: float = shift_width * 0.5
+	if value < shift_center - edge:
+		_shift_miss(true)
+	elif value > shift_center + edge:
+		_shift_miss(false)
 	else:
-		_shift_success()
+		var accuracy: float = 1.0 - absf(value - shift_center) / edge
+		_shift_success(accuracy >= PERFECT_ACCURACY)
 
-func _shift_success() -> void:
+func _shift_success(perfect: bool = false) -> void:
 	shift_active = false
 	hold_down = false
+	combo += 1
+	best_combo = maxi(best_combo, combo)
+	if perfect:
+		perfect_flash = 0.55
+		score += PERFECT_SCORE + combo * 2
+	else:
+		score += GOOD_SCORE
 	if shift_forced:
 		shift_forced = false
 		gear = 1
@@ -464,11 +530,13 @@ func _shift_success() -> void:
 	gear = mini(gear + 1, 5)
 	rpm = 850.0 + speed * RATIOS[gear]
 	late_clock = 0.0
-	score += 15
 	_sound(SFX_SUCCESS)
-	_notify("CAMBIO PERFECTO  |  MARCHA %d" % gear, 2.0)
+	var title: String = "¡PERFECTO!" if perfect else "CAMBIO CORRECTO"
+	_notify("%s  |  MARCHA %d" % [title, gear], 1.6)
 
-func _fail(early: bool) -> void:
+## Fallo blando: el motor se cala, el coche pierde velocidad y la cadena se rompe.
+## Nunca termina la partida; solo el sobre-regimen y saltarse un alto lo hacen.
+func _shift_miss(early: bool) -> void:
 	if shift_forced:
 		_scenario_fail()
 		return
@@ -476,19 +544,24 @@ func _fail(early: bool) -> void:
 		return
 	shift_active = false
 	hold_down = false
-	failed_early = early
-	failure_clock = 2.4 if early else 2.1
-	phase = "FAIL_EARLY" if early else "FAIL_LATE"
+	combo = 0
+	stall_clock = STALL_TIME
 	_sound(SFX_FAILURE)
-	var cause: String = "CALADO: CAMBIO PREMATURO" if early else "MOTOR ROTO: SOBRERREVOLUCION"
-	if passenger_onboard:
-		_notify("¡EL PASAJERO SE HA ENFADADO!", 3.0)
-		#if is_instance_valid(passenger):
-			#passenger.set_state(&"ANGRY")
-		end_reason = "Pasajero enfadado. " + cause
-	else:
-		_notify("FIN DEL VIAJE", 3.0)
-		end_reason = "Taxi vacio. " + cause
+	_notify("¡CALADO! PIERDES TIEMPO" if early else "¡TARDE! PIERDES TIEMPO", 2.0)
+
+func _blow_engine() -> void:
+	if not _is_driving():
+		return
+	shift_active = false
+	hold_down = false
+	combo = 0
+	stall_clock = 0.0
+	failure_clock = FAIL_CLOCK
+	shake_clock = 0.0
+	phase = "FAIL_LATE"
+	_sound(SFX_FAILURE)
+	end_reason = "Motor roto: sobrerrevolucion."
+	_notify("SOBRERREVOLUCION: MOTOR DESTRUIDO", 3.0)
 	_save_record_if_better()
 
 # ESCENARIOS
@@ -499,10 +572,12 @@ func _scenario_due() -> bool:
 
 func _start_scenario() -> void:
 	scenario_state = ScenarioState.APPROACH
+	scenario_ready = false
 	_sound(SFX_PASSENGER)
 	_begin_minigame(true)
 
-## Frena el taxi en la linea del escenario y espera a que se despeje.
+## Lleva el taxi hasta la linea del escenario. Si el minijuego ya esta resuelto
+## rueda a velocidad de paso: el alto no exige frenar en seco, solo reducir.
 func _update_scenario(delta: float) -> void:
 	while path_index < path.size() and path_index < scenario_path_index:
 		var point: Vector3 = city.grid_pos(path[path_index])
@@ -516,28 +591,30 @@ func _update_scenario(delta: float) -> void:
 			continue
 		taxi.drive_to(point, taxi.position.distance_to(scenario_stop), false, delta)
 		return
-	var remaining: float = taxi.position.distance_to(scenario_stop)
-	if remaining > TaxiCar.ARRIVAL_RADIUS:
-		taxi.drive_to(scenario_stop, remaining, false, delta)
-	else:
-		taxi.position = scenario_stop
-		taxi.speed = 0.0
-	if scenario_state != ScenarioState.WAITING or taxi.speed > 0.25:
+	if (scenario_ready and scenario_state == ScenarioState.APPROACH
+			and taxi.position.distance_to(scenario_stop) <= SCENARIO_LINE_REACHED):
+		_begin_scenario_wait()
+	var cap: float = CREEP_SPEED if scenario_ready else TaxiCar.SPEED_CAP
+	var target: Vector3 = scenario_release if scenario_ready else scenario_stop
+	taxi.drive_to(target, taxi.position.distance_to(target), false, delta, cap)
+	if scenario_state != ScenarioState.WAITING:
 		return
-	if not scenario_started:
-		scenario_started = true
-		if is_instance_valid(scenario):
-			scenario.start_crossing()
 	scenario_timer = maxf(0.0, scenario_timer - delta)
 	if scenario_timer <= 0.0:
 		_clear_scenario()
 
+## El minijuego forzado ya esta ganado: primera metida, falta rodar hasta la linea.
 func _resolve_scenario() -> void:
+	scenario_ready = true
+	_notify("¡ALTO CORRECTO! RUEDA HASTA LA LINEA", 1.6)
+
+## El taxi ya esta en la linea: empieza la espera real del escenario.
+func _begin_scenario_wait() -> void:
 	scenario_state = ScenarioState.WAITING
 	scenario_timer = scenario_wait
-	scenario_started = false
+	if is_instance_valid(scenario):
+		scenario.start_crossing()
 	_sound(SFX_SUCCESS)
-	_notify("¡ALTO CORRECTO! %s" % scenario_hint, 2.4)
 
 ## Termina el escenario y devuelve el control de la conduccion.
 ## Tambien retira el plan: si no, _scenario_due() volveria a dispararlo en el acto.
@@ -545,10 +622,20 @@ func _clear_scenario() -> void:
 	scenario_state = ScenarioState.NONE
 	scenario_timer = 0.0
 	scenario_path_index = -1
-	scenario_started = false
+	scenario_ready = false
 	if is_instance_valid(scenario):
 		scenario.turn_green()
-	_notify("VIA LIBRE. ACELERA Y SUBE MARCHAS.", 2.4)
+	_notify("VIA LIBRE. ACELERA Y SUBE MARCHAS.", 1.6)
+
+## El taxi ya paso la linea (una calada larga lo arrastro): se retira el alto.
+func _skip_scenario() -> void:
+	scenario_state = ScenarioState.NONE
+	scenario_path_index = -1
+	scenario_ready = false
+	if is_instance_valid(scenario):
+		scenario.queue_free()
+	scenario = null
+	_notify("TE HAS SALTADO EL ALTO", 1.8)
 
 func _scenario_fail() -> void:
 	if not _is_driving():
@@ -556,8 +643,10 @@ func _scenario_fail() -> void:
 	shift_active = false
 	hold_down = false
 	shift_forced = false
+	scenario_ready = false
 	scenario_state = ScenarioState.NONE
-	failure_clock = 2.6
+	combo = 0
+	failure_clock = SCENARIO_FAIL_CLOCK
 	shake_clock = 0.0
 	phase = "FAIL_SCENARIO"
 	end_reason = SCENARIO_MISSES[scenario_kind]
@@ -573,11 +662,11 @@ func _plan_scenarios() -> void:
 	scenario_state = ScenarioState.NONE
 	scenario_path_index = -1
 	scenario_timer = 0.0
-	scenario_started = false
+	scenario_ready = false
 	shift_forced = false
-	if path.size() < 7:
+	if path.size() < 6:
 		return
-	var index: int = rng.randi_range(3, path.size() - 3)
+	var index: int = rng.randi_range(3, path.size() - 2)
 	scenario_path_index = index
 	scenario_cell = path[index]
 	var next_kind: int = scenario_cycle % SCENARIO_LABELS.size()
@@ -595,6 +684,7 @@ func _plan_scenarios() -> void:
 	var ahead: Vector2i = path[index] - path[index - 1]
 	var forward: Vector3 = Vector3(float(ahead.x), 0.0, float(ahead.y)).normalized()
 	scenario_stop = city.grid_pos(scenario_cell) - forward * TaxiCar.STOP_GAP
+	scenario_release = city.grid_pos(scenario_cell) + forward * (CityMap.STEP * 0.5)
 	scenario = RoadScenario.new()
 	scenario.name = "Escenario"
 	add_child(scenario)
@@ -617,7 +707,7 @@ func _on_route_end() -> void:
 	shift_forced = false
 	scenario_state = ScenarioState.NONE
 	scenario_path_index = -1
-	scenario_started = false
+	scenario_ready = false
 	if phase == "TO_PICKUP":
 		_start_boarding()
 	elif phase == "TO_DROPOFF":
@@ -629,7 +719,7 @@ func _random_destination(from_cell: Vector2i) -> Vector2i:
 	while attempts < 100:
 		offset = Vector2i(rng.randi_range(-8, 8), rng.randi_range(-8, 8))
 		var blocks: int = absi(offset.x) + absi(offset.y)
-		if blocks >= 7 and blocks <= 14:
+		if blocks >= ROUTE_MIN_BLOCKS and blocks <= ROUTE_MAX_BLOCKS:
 			break
 		attempts += 1
 	return from_cell + offset
@@ -644,7 +734,7 @@ func _set_route(from_cell: Vector2i, to_cell: Vector2i, new_phase: String) -> vo
 			choose_x = false
 		if at.y == to_cell.y:
 			choose_x = true
-		var segment_length: int = rng.randi_range(2, 4)
+		var segment_length: int = rng.randi_range(ROUTE_MIN_SEGMENT, ROUTE_MAX_SEGMENT)
 		for i in range(segment_length):
 			if choose_x and at.x != to_cell.x:
 				at.x += 1 if to_cell.x > at.x else -1
@@ -697,9 +787,9 @@ func _start_boarding() -> void:
 	passenger.global_position = taxi.passenger_entry.global_position
 	#passenger.set_state(&"ENTERING")
 	active_animation = create_tween()
-	active_animation.tween_property(door, "rotation:y", -1.13, 0.42)
-	active_animation.tween_property(passenger, "global_position", taxi.to_global(Vector3(1.75, 0, 0.42)), 1.05)
-	active_animation.tween_property(passenger, "global_position", taxi.to_global(Vector3(1.03, 0, 0.45)), 0.42)
+	active_animation.tween_property(door, "rotation:y", -1.13, 0.26)
+	active_animation.tween_property(passenger, "global_position", taxi.to_global(Vector3(1.75, 0, 0.42)), 0.62)
+	active_animation.tween_property(passenger, "global_position", taxi.to_global(Vector3(1.03, 0, 0.45)), 0.26)
 	active_animation.tween_callback(Callable(self, "_finish_boarding"))
 
 func _finish_boarding() -> void:
@@ -709,7 +799,7 @@ func _finish_boarding() -> void:
 	#passenger.set_seated()
 	passenger_onboard = true
 	active_animation = create_tween()
-	active_animation.tween_property(door, "rotation:y", 0.0, 0.40)
+	active_animation.tween_property(door, "rotation:y", 0.0, 0.26)
 	active_animation.tween_callback(Callable(self, "_begin_dropoff"))
 
 func _begin_dropoff() -> void:
@@ -717,19 +807,20 @@ func _begin_dropoff() -> void:
 		return
 	destination_grid = _random_destination(current_grid)
 	current_target_label = "LLEVAR PASAJERO"
+	trip_clock = 0.0
 	_set_route(current_grid, destination_grid, "TO_DROPOFF")
-	_notify("PASAJERO A BORDO. CUIDA EL MOTOR.", 3.0)
+	_notify("PASAJERO A BORDO. CUIDA EL MOTOR.", 2.4)
 
 func _start_exiting() -> void:
 	phase = "EXITING"
 	current_target_label = "PASAJERO BAJANDO"
 	_sound(SFX_PASSENGER)
-	_notify("DESTINO ALCANZADO. ABRIENDO PUERTA.", 2.3)
+	_notify("DESTINO ALCANZADO. ABRIENDO PUERTA.", 1.8)
 	active_animation = create_tween()
-	active_animation.tween_property(door, "rotation:y", -1.13, 0.40)
+	active_animation.tween_property(door, "rotation:y", -1.13, 0.24)
 	active_animation.tween_callback(Callable(self, "_detach_passenger"))
-	active_animation.tween_property(passenger, "global_position", taxi.to_global(Vector3(1.75, 0, 0.45)), 0.65)
-	active_animation.tween_property(passenger, "global_position", taxi.passenger_exit.global_position, 1.0)
+	active_animation.tween_property(passenger, "global_position", taxi.to_global(Vector3(1.75, 0, 0.45)), 0.42)
+	active_animation.tween_property(passenger, "global_position", taxi.passenger_exit.global_position, 0.60)
 	active_animation.tween_callback(Callable(self, "_finish_exiting"))
 
 func _detach_passenger() -> void:
@@ -747,16 +838,22 @@ func _finish_exiting() -> void:
 	passenger = null
 	passenger_onboard = false
 	active_animation = create_tween()
-	active_animation.tween_property(door, "rotation:y", 0.0, 0.42)
+	active_animation.tween_property(door, "rotation:y", 0.0, 0.28)
 	deliveries += 1
-	var fare: int = rng.randi_range(18, 42)
+	var fare: int = projected_fare()
 	cash += fare
 	score += 100 + fare * 5
 	_save_record_if_better()
-	_notify("CARRERA %d COMPLETADA  +%d EUR" % [deliveries, fare], 3.0)
+	_notify("CARRERA %d COMPLETADA  +%d EUR" % [deliveries, fare], 2.4)
 	current_target_label = "BUSCANDO OTRO CLIENTE"
 	# No hay victoria tras un numero fijo: el siguiente viaje empieza siempre.
 	_new_pickup()
+
+## Tarifa que se lleva el pasajero si llega ahora: rapidez + cadena de cambios.
+func projected_fare() -> int:
+	var time_bonus: float = (TRIP_TARGET - trip_clock) * FARE_PER_SECOND
+	var total: int = int(round(FARE_PAR + time_bonus)) + combo * FARE_PER_COMBO
+	return clampi(total, FARE_MIN, FARE_MAX)
 
 func _place_marker(cell: Vector2i) -> void:
 	if is_instance_valid(marker):
@@ -794,7 +891,7 @@ func _restart() -> void:
 	scenario_state = ScenarioState.NONE
 	scenario_path_index = -1
 	scenario_timer = 0.0
-	scenario_started = false
+	scenario_ready = false
 	shift_forced = false
 	city.build_city(rng.randi_range(1, 2000000000))
 	current_grid = Vector2i.ZERO
@@ -805,6 +902,11 @@ func _restart() -> void:
 	deliveries = 0
 	cash = 0
 	score = 0
+	combo = 0
+	best_combo = 0
+	trip_clock = 0.0
+	stall_clock = 0.0
+	perfect_flash = 0.0
 	passenger_onboard = false
 	shift_active = false
 	hold_down = false

@@ -23,15 +23,16 @@ func _ready() -> void:
 
 
 ## Avanza hacia el siguiente punto de ruta. Devuelve true al alcanzar el waypoint.
+## speed_limit permite rodar despacio (por ejemplo al pasar un alto ya resuelto).
 func drive_to(point: Vector3, remaining_distance: float, turning_ahead: bool,
-		delta: float) -> bool:
+		delta: float, speed_limit: float = SPEED_CAP) -> bool:
 	var heading: Vector3 = point - global_position
 	heading.y = 0.0
 	if heading.length() < ARRIVAL_RADIUS:
 		global_position = point
 		return true
 
-	var desired: float = minf(SPEED_CAP, sqrt(2.0 * BRAKE * remaining_distance))
+	var desired: float = minf(speed_limit, sqrt(2.0 * BRAKE * remaining_distance))
 	if turning_ahead:
 		desired = minf(desired, sqrt(2.0 * BRAKE * (heading.length() + 4.0)))
 
@@ -45,6 +46,15 @@ func drive_to(point: Vector3, remaining_distance: float, turning_ahead: bool,
 		minf(1.0, delta * 4.5))
 	global_position += direction * minf(heading.length(), speed * delta)
 	return false
+
+
+## Calada: el coche rueda sin motor, perdiendo velocidad en linea recta.
+func coast(delta: float) -> void:
+	speed = move_toward(speed, 0.0, BRAKE * 1.2 * delta)
+	var forward: Vector3 = -global_transform.basis.z
+	forward.y = 0.0
+	if forward.length_squared() > 0.0001:
+		global_position += forward.normalized() * speed * delta
 
 
 func set_gps_texture(texture: Texture2D) -> void:

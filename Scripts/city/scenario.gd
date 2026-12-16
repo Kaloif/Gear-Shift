@@ -13,7 +13,7 @@ const POLE_OFFSET: Vector3 = Vector3(5.0, 0.0, -5.5)
 const POLE_HEIGHT: float = 2.9
 const ZEBRA_LENGTH: float = 2.6
 const PEDESTRIAN_WALK_START: float = 4.9
-const PEDESTRIAN_WALK_TIME: float = 2.6
+const PEDESTRIAN_WALK_TIME: float = 1.15
 
 var kind: Kind = Kind.RED_LIGHT
 var walker: Node3D = null

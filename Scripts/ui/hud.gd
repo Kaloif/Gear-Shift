@@ -33,6 +33,7 @@ func _draw() -> void:
 	rect(Vector2(433, 7), Vector2(199, 37), BG)
 	textline("%03d km/h" % int(game.speed * 3.6), Vector2(444, 31), 21, PAPER)
 	textline("AUTO", Vector2(558, 31), 13, MINT)
+	_run_status()
 
 	rect(Vector2(8, 276), Vector2(267, 76), BG)
 	textline("MARCHA", Vector2(19, 290), 12, MINT)
@@ -46,8 +47,8 @@ func _draw() -> void:
 	textline("E: CAMBIAR   ESC: PAUSA", Vector2(85, 344), 11, PAPER)
 
 	if game.message_timer > 0.0 and game.phase != "MENU":
-		rect(Vector2(98, 55), Vector2(444, 33), BG)
-		textline(game.message, Vector2(110, 76), 14, GOLD)
+		rect(Vector2(98, 55), Vector2(330, 33), BG)
+		textline(game.message, Vector2(110, 76), 13, GOLD)
 
 	if game.phase == "MENU":
 		_menu()
@@ -55,7 +56,7 @@ func _draw() -> void:
 		_pause()
 	elif game.phase == "GAME_OVER":
 		_game_over()
-	elif game.phase == "FAIL_EARLY" or game.phase == "FAIL_LATE" or game.phase == "FAIL_SCENARIO":
+	elif game.phase == "FAIL_LATE" or game.phase == "FAIL_SCENARIO":
 		_failing()
 	elif game.phase == "BOARDING" or game.phase == "EXITING":
 		_passenger_animation()
@@ -64,11 +65,33 @@ func _draw() -> void:
 	elif game.phase == "TO_PICKUP" or game.phase == "TO_DROPOFF":
 		if game.scenario_state != ShiftTaxiGame.ScenarioState.NONE:
 			_scenario_banner()
-		elif game.rpm >= ShiftTaxiGame.GOOD_SHIFT_RPM and game.gear < 5:
+		elif game.stall_clock <= 0.0 and game.rpm >= ShiftTaxiGame.GOOD_SHIFT_RPM and game.gear < 5:
 			var pulse: float = sin(clock * 8.0) * 0.5 + 0.5
 			rect(Vector2(162, 231), Vector2(318, 33),
 				Color(0.2, 0.14 + pulse * 0.11, 0.035, 0.91))
 			textline("¡PULSA E! CAMBIA DE MARCHA", Vector2(184, 253), 15, GOLD)
+	if game.stall_clock > 0.0:
+		_stalled()
+
+## Cronometro de carrera, tarifa estimada y cadena de cambios perfectos.
+func _run_status() -> void:
+	if game.phase == "TO_DROPOFF":
+		rect(Vector2(433, 48), Vector2(199, 27), BG)
+		textline("TIEMPO %.1f s" % game.trip_clock, Vector2(444, 67), 13, PAPER)
+		textline("TARIFA %d EUR" % game.projected_fare(), Vector2(529, 67), 12, MINT)
+	if game.combo > 0:
+		var tint: Color = GOLD if game.perfect_flash > 0.0 else MINT
+		rect(Vector2(433, 79), Vector2(199, 34), BG)
+		textline("CADENA x%d" % game.combo, Vector2(444, 96), 14, tint)
+		var detail: String = "¡PERFECTO!" if game.perfect_flash > 0.0 else "+%d PTS" % (game.combo * 2)
+		textline(detail, Vector2(444, 108), 10, tint)
+
+func _stalled() -> void:
+	rect(Vector2(216, 132), Vector2(208, 44), Color(0.34, 0.045, 0.065, 0.95))
+	rect(Vector2(216, 132), Vector2(208, 4), RED)
+	textline("¡CALADO!", Vector2(284, 157), 17, GOLD)
+	var left: float = clampf(game.stall_clock / ShiftTaxiGame.STALL_TIME, 0.0, 1.0)
+	rect(Vector2(232, 165), Vector2(176.0 * left, 5), GOLD)
 
 func _menu() -> void:
 	rect(Vector2(58, 49), Vector2(525, 262), Color(0.015, 0.083, 0.13, 0.97))
@@ -77,7 +100,7 @@ func _menu() -> void:
 	textline("CIUDAD INFINITA  /  GRAFICOS RETRO", Vector2(135, 145), 17, MINT)
 	textline("El coche conduce SOLO. Tu trabajo: cambiar marchas.", Vector2(91, 176), 14)
 	textline("E = iniciar minijuego   /   A S D F + ESPACIO = jugar", Vector2(93, 201), 13)
-	textline("Muy pronto: se cala.  Muy tarde: revienta el motor.", Vector2(101, 224), 13, RED)
+	textline("Muy pronto: calada.  Sin subir marcha: motor roto.", Vector2(101, 224), 13, RED)
 	textline("Record guardado: %d carreras / %d puntos" % [game.record_trips, game.record_score],
 		Vector2(147, 250), 13, MINT)
 	textline("SEMAFORO / ALTO / PEATON: REDUCE A PRIMERA", Vector2(118, 266), 11, MINT)
@@ -163,25 +186,25 @@ func _failing() -> void:
 	if game.phase == "FAIL_SCENARIO":
 		textline("ALTO IGNORADO", Vector2(110, 149), 27, RED)
 		textline(game.end_reason, Vector2(104, 185), 13, PAPER)
-		textline("EL TURNO TERMINA AQUI", Vector2(110, 215), 15, GOLD)
+		textline("EL TURNO TERMINA AQUI   (ENTER)", Vector2(110, 215), 15, GOLD)
 		return
-	textline("CAMBIO DEMASIADO %s" % ("PRONTO" if game.failed_early else "TARDE"),
-		Vector2(110, 149), 27, RED)
-	textline("EL COCHE TIEMBLA Y SE CALA" if game.failed_early else
-		"SOBRERREVOLUCION: MOTOR DESTRUIDO", Vector2(130, 185), 16, PAPER)
+	textline("MOTOR DESTRUIDO", Vector2(110, 149), 27, RED)
+	textline("SOBRERREVOLUCION: SUBISTE DE MARCHA DEMASIADO TARDE", Vector2(96, 185), 13, PAPER)
 	if game.passenger_onboard:
-		textline("PASAJERO: ¡¿PERO QUE HACES?!", Vector2(178, 218), 16, GOLD)
+		textline("PASAJERO: ¡¿PERO QUE HACES?!   (ENTER)", Vector2(140, 218), 14, GOLD)
 	else:
-		textline("NOTIFICACION: FIN DEL VIAJE", Vector2(178, 218), 15, GOLD)
+		textline("NOTIFICACION: FIN DEL VIAJE   (ENTER)", Vector2(158, 218), 14, GOLD)
 
 func _game_over() -> void:
 	rect(Vector2(69, 60), Vector2(502, 244), Color(0.018, 0.074, 0.12, 0.98))
 	rect(Vector2(69, 60), Vector2(502, 5), RED)
 	textline("FIN DEL VIAJE", Vector2(139, 110), 40, RED)
 	textline(game.end_reason, Vector2(89, 144), 13, GOLD)
-	textline("CARRERAS: %d   INGRESOS: %d EUR   PUNTOS: %d" % [
-		game.deliveries, game.cash, game.score], Vector2(105, 187), 15)
+	textline("CARRERAS: %d   INGRESOS: %d EUR" % [game.deliveries, game.cash],
+		Vector2(105, 185), 15)
+	textline("PUNTOS: %d   CADENA MAXIMA: x%d" % [game.score, game.best_combo],
+		Vector2(105, 207), 14, GOLD)
 	textline("MEJOR MARCA: %d CARRERAS  /  %d PUNTOS" % [game.record_trips, game.record_score],
-		Vector2(111, 215), 14, MINT)
-	textline("ENTER O R = REINTENTAR", Vector2(168, 266), 20, PAPER)
-	textline("ESC = MENU", Vector2(267, 290), 12, GOLD)
+		Vector2(111, 229), 13, MINT)
+	textline("ENTER O R = REINTENTAR", Vector2(168, 268), 20, PAPER)
+	textline("ESC = MENU", Vector2(267, 291), 12, GOLD)
