@@ -4,13 +4,13 @@
 
 ## Inicio rápido (Windows)
 
-1. Descomprime `SHIFT_TAXI_v2.zip` en una carpeta.
+1. Descomprime el ZIP del proyecto en una carpeta.
 2. Instala Godot 4.4 o posterior (versión estándar, no necesitas .NET).
 3. Abre Godot → **Importar** → elige `project.godot`.
 4. Pulsa **F5** para iniciar la escena principal.
 5. Pulsa **ENTER** para comenzar el turno.
 
-Este ZIP contiene el **proyecto fuente**, no un `.exe` compilado. El proyecto arranca en Godot 4.7 (verificado en modo headless: importación y ejecución sin errores ni avisos).
+Este ZIP contiene el **proyecto fuente**, no un `.exe` compilado. Usa la versión de Godot 4.7 indicada en `project.godot`. Los cambios de reducción de marcha de este ZIP no se han ejecutado en el motor; deben probarse desde el editor.
 
 ## Estructura modular
 
@@ -89,7 +89,7 @@ Taxi (Node3D) [taxi.gd]
 
 ### Prefab Passenger (`Scenes/passenger/Passenger.tscn`)
 
-El pasajero es una escena independiente con ocho personajes en un `SpriteFrames` (128x128): los cinco originales más `passenger_office_v1`, `passenger_punk_v1` y `passenger_elder_v1`. Su script expone `set_passenger()`, que elige uno de los ocho; el resto de la puesta en escena (posición, entrada, asiento y salida) la controla `game.gd`.
+El pasajero es una escena independiente con cinco personajes en un `SpriteFrames` (128x128). Su script expone `set_passenger()`, que elige uno de los cinco; el resto de la puesta en escena (posición, entrada, asiento y salida) la controla `game.gd`.
 
 ### Otras escenas
 
@@ -101,50 +101,61 @@ El pasajero es una escena independiente con ocho personajes en un `SpriteFrames`
 
 ## Escenarios urbanos
 
-Cada tramo de la ruta coloca un escenario en una intersección. Se construyen por código con geometría low-poly y aparecen en este orden, repitiéndose:
+Cada tramo de la ruta coloca un escenario en una intersección. Se construyen por código con geometría low-poly (sin arte externo) y aparecen en este orden, repitiéndose:
 
 | Escenario | Qué se ve | Espera |
 | --- | --- | --- |
-| `RED_LIGHT` | Semáforo en rojo en la esquina y paso de cebra | 1,4 s (se pone en verde al terminar) |
-| `STOP_SIGN` | Señal octogonal «ALTO» con poste | 0,8 s |
-| `PEDESTRIAN` | Peatón sprite (`pedestrian_kid_v1.png`) que cruza el paso de cebra | 1,2 s |
+| `RED_LIGHT` | Semáforo en rojo en la esquina y paso de cebra | 3,0 s (se pone en verde al terminar) |
+| `STOP_SIGN` | Señal octogonal «ALTO» con poste | 1,8 s |
+| `PEDESTRIAN` | Peatón low-poly que cruza el paso de cebra | 2,8 s |
 
 Flujo:
 
-1. Al planificar la ruta se elige una celda preferentemente recta (si la ruta no tiene ninguna, se usa cualquier celda válida) y se crea el `RoadScenario` orientado hacia el taxi, con la línea de parada a `TaxiCar.STOP_GAP` (3,6 m) de la celda y un punto de salida media manzana más allá.
-2. Mientras el escenario está pendiente, el taxi frena de forma automática para llegar a la línea de parada. Cuando está a `SCENARIO_TRIGGER_DISTANCE` (14 m) de ella, el juego lanza **automáticamente** un minijuego de marcha con la etiqueta `ALTO: <escenario>`. No se puede ignorar: no hay botón para cancelarlo. Si había un cambio normal en curso, el escenario espera a que termine; si una calada te arrastra más allá de la línea de parada sin haber superado el alto, se considera saltarse el escenario y termina la partida (`FAIL_SCENARIO`).
-3. Si lo superas, el taxi baja a 1.ª y sigue frenando con la curva normal hacia la línea. Solo al alcanzar la línea (`SCENARIO_LINE_REACHED`) empieza la espera del semáforo / peatón: durante la espera rueda despacio (`CREEP_SPEED`, 3 m/s), sin llegar a atravesar el cruce, y al terminar recibe «VÍA LIBRE».
+1. Al planificar la ruta se elige una celda y se crea el `RoadScenario` orientado hacia el taxi, con la línea de parada a `TaxiCar.STOP_GAP` (3,6 m) de la celda.
+2. Una celda antes de llegar, el juego anuncia el alto y solicita pulsar **Q**. Solo al pulsar Q se inicia un minijuego de reducción directa a primera (también se confirma el alto con Q si ya se circula en primera). Si ya hay una reducción activa iniciada con Q, se aprovecha esa misma prueba. Si se alcanza la línea sin pulsar Q, hay 2,5 s de margen.
+3. Si lo superas, el taxi baja a 1.ª, frena hasta la línea, espera a que el semáforo cambie / el peatón termine de cruzar y recibe «VÍA LIBRE».
 4. Si lo fallas o se agota el tiempo, se considera que te has saltado el semáforo, ignorado la señal de ALTO o atropellado al peatón: `FAIL_SCENARIO` y fin del turno.
-
-### Curvas
-
-Cada giro de la ruta funciona como escenario de reducción. El taxi ya frena solo hasta `CORNER_SPEED` (6 m/s) antes de girar; cuando está a `CORNER_TRIGGER_DISTANCE` (10 m) del vértice y aún va por encima de `CORNER_GEAR` (2.ª), se lanza un minijuego forzado con la etiqueta `CURVA` para reducir a segunda. Si lo superas, la marcha baja a 2.ª y el taxi completa el giro; si lo fallas o se agota el tiempo, el motor se cala (`STALL_TIME`) y pierdes tiempo, sin terminar la partida. Si ya vas en 1.ª o 2.ª al llegar al giro, no hace falta minijuego.
 
 ## Controles
 
 | Tecla | Acción |
 | --- | --- |
-| ENTER | Empezar / reiniciar después de perder; saltar la cinemática de derrota |
-| E | Iniciar el siguiente cambio de marcha |
-| ESPACIO | Minijuego de precisión o doble pulso |
-| A, S, D, F | Minijuego de secuencia |
-| Mantener y soltar ESPACIO | Minijuego de embrague |
+| ENTER | Empezar / reiniciar después de perder |
+| E | Iniciar un minijuego de subida de marcha |
+| Q | Iniciar un minijuego de reducción de marcha |
+| ESPACIO | Precisión, doble pulso o bombeo |
+| A, S, D, F | Minijuego de secuencia o memoria |
+| Mantener y soltar ESPACIO | Embrague o equilibrio |
 | ESC | Pausar / continuar; volver al menú tras terminar |
-| R | Reintentar después de perder; saltar la cinemática de derrota |
+| R | Reintentar después de perder |
 
 No hay controles de dirección, acelerador ni freno. Los trayectos y las paradas son automáticos.
 
 ## Reglas
 
-- Cada marcha tiene su velocidad máxima (`GEAR_TOP_SPEEDS`); el taxi acelera, frena y gira suave hacia la ruta.
-- Una señal de RPM verdes (~5200, `GOOD_SHIFT_RPM`) aconseja pulsar **E**; tras un cambio correcto la marcha siguiente queda por encima del mínimo para cambiar (`MIN_SHIFT_RPM`).
-- Los minijuegos se juegan a cámara lenta (`MINIGAME_TIME_SCALE`) para dar margen de reacción.
-- Fallar un minijuego normal o de curva (**calada**) cuesta tiempo: el motor se cala `STALL_TIME` segundos, el taxi rueda sin motor (la ruta da por pasados los puntos que deja atrás), **E** no responde durante la calada y la cadena de cambios vuelve a cero, pero la partida continúa.
-- Encadenar cambios seguidos sube la **cadena** (`combo`); un cambio perfecto da puntos extra y aviso en el HUD. La cadena se reinicia al cobrar cada carrera.
-- Superar el régimen máximo durante demasiado tiempo provoca sobrerrevolución y rotura del motor: fin del turno (`FAIL_LATE`).
-- Cada tramo incluye un escenario urbano (semáforo, ALTO o peatón) que obliga a reducir a 1.ª con una parada rodada; fallar su minijuego termina la partida (`FAIL_SCENARIO`).
-- Cada curva obliga a reducir a 2.ª mientras el taxi frena para girar; fallar ese minijuego solo cala el motor y cuesta tiempo.
-- Durante el trayecto con pasajero corre el cronómetro del viaje; la tarifa combina la rapidez frente al par según la longitud de la ruta (`TRIP_TARGET_BASE + bloques × TRIP_TARGET_PER_BLOCK`) y la cadena de cambios (`FARE_PER_COMBO`).
+- Una señal de RPM verdes (~4200) aconseja pulsar **E**.
+- Cambiar por debajo de 3500 RPM provoca calado.
+- Superar 6550 RPM durante demasiado tiempo provoca sobrerrevolución y rotura del motor.
+- Fallar un minijuego demasiado pronto o demasiado tarde también termina la partida.
+- Si hay pasajero, se enfada; si el taxi va vacío, aparece una notificación de fin del viaje.
+- Las subidas conservan sus cuatro minijuegos originales. Las reducciones usan tres minijuegos nuevos, sin repetir el último de su grupo.
+- Q permite reducir cuando se solicita por pérdida de velocidad o a 3200 RPM o menos. A 3000 RPM o menos aparece un aviso. Los mínimos de velocidad al frenar en 2.ª, 3.ª, 4.ª y 5.ª son 5,5, 8, 11 y 14 m/s, respectivamente. El aviso por pérdida de velocidad permanece hasta resolverlo y limita la aceleración; hay 2,5 s de margen para pulsar Q.
+- Por debajo de 2300 RPM durante 1,6 s sin iniciar una reducción, el taxi se cala en marchas 2 a 5. Primera permite detenerse sin calado. El temporizador no avanza durante un minijuego ni durante un alto obligatorio.
+- Una reducción normal superada baja una marcha. En un alto obligatorio o una parada para recoger/dejar pasajeros se pulsa Q y se supera una única prueba para pasar directamente a primera. Si ya está en primera al llegar al cliente/destino no hace falta reducir. No se permite subir marcha durante una parada. En una parada completa no se aplica el límite de RPM de una reducción ordinaria.
+- Las reducciones ordinarias limitan la velocidad durante la prueba y conservan la protección contra sobrerrevolución.
+
+### Nuevos minijuegos de reducción
+
+| Minijuego | Objetivo | Tiempo |
+| --- | --- | --- |
+| `PUMP` (bombeo) | Pulsar y soltar ESPACIO seis veces (mantenerlo no cuenta) | 2,4 s |
+| `BALANCE` (equilibrio) | Mantener y soltar ESPACIO para conservar el marcador en verde durante 0,65 s seguidos | 3,8 s |
+| `MEMORY` (memoria) | Memorizar tres letras A/S/D/F durante 1 s y repetirlas cuando se oculten | 3,6 s en total |
+
+Un error o tiempo agotado termina el turno, igual que con los minijuegos originales. Los altos obligatorios utilizan ahora este mismo grupo de tres pruebas.
+
+### Otras reglas
+- Cada tramo incluye un escenario urbano (semáforo, ALTO o peatón) que obliga a reducir a 1.ª; fallarlo termina la partida.
 - El pasajero camina hasta el taxi, se sienta y vuelve a bajar al llegar al destino.
 - Los viajes son infinitos; las carreras completadas suman ingresos y puntos.
 - El récord se guarda en `user://shift_taxi_record.json`.
@@ -157,31 +168,27 @@ La cuadrícula de intersecciones no tiene fronteras. El mundo se divide en secto
 
 En `Scripts/game.gd`:
 
-- `GEAR_TOP_SPEEDS`, `RATIOS`, `IDLE_RPM`, `DAMAGE_RPM`: régimen y tope de velocidad de cada marcha.
-- `GOOD_SHIFT_RPM`, `MIN_SHIFT_RPM`: referencia para cambiar y umbral de calada.
-- `TIMING_TIME`, `SEQUENCE_TIME`, `CHARGE_TIME`, `CHARGE_RATE`, `DOUBLE_TIME`, `DOUBLE_TOLERANCE`, `DOUBLE_PERFECT_ACCURACY`, `SHIFT_WIDTH_MIN/MAX`, `PERFECT_ACCURACY`: ritmo y precisión de los minijuegos.
-- `STALL_TIME`, `FAIL_CLOCK`, `SCENARIO_FAIL_CLOCK`, `OVERREV_GRACE_TIME`: duración de la calada, las cinemáticas de derrota y el margen en régimen rojo antes de romper el motor.
-- `GOOD_SCORE`, `PERFECT_SCORE`: puntos por cambio normal y perfecto.
-- `ROUTE_MIN/MAX_BLOCKS`, `ROUTE_MIN/MAX_SEGMENT`: longitud de las rutas.
-- `TRIP_TARGET_BASE`, `TRIP_TARGET_PER_BLOCK`, `FARE_PAR/MIN/MAX`, `FARE_PER_SECOND`, `FARE_PER_COMBO`: fórmula de la tarifa (par según bloques de ruta).
+- `GOOD_SHIFT_RPM`: referencia para cambiar (4200).
+- `MIN_SHIFT_RPM`: RPM mínimas para subir (3500).
+- `MAX_DOWNSHIFT_RPM`, `GOOD_DOWNSHIFT_RPM`, `STALL_RPM`, `STALL_GRACE`, `DOWNSHIFT_SPEEDS`, `DOWNSHIFT_GRACE`, `STOP_GRACE`: límites y márgenes de reacción para reducir.
+- `PUMP_PRESSES`, `PUMP_TIME`, `BALANCE_TIME`, `BALANCE_HOLD`, `MEMORY_PREVIEW`, `MEMORY_TIME`: dificultad de los nuevos minijuegos.
+- `DAMAGE_RPM`: umbral de daño (6550).
 - `SCENARIO_WAITS`: segundos de espera de cada escenario urbano.
-- `SCENARIO_TRIGGER_DISTANCE`, `CREEP_SPEED`, `SCENARIO_LINE_REACHED`: distancia a la línea de parada a la que se lanza el minijuego del escenario, velocidad de parada rodada durante la espera y margen para dar la línea por alcanzada.
-- `CORNER_TRIGGER_DISTANCE`, `CORNER_GEAR`, `CORNER_LABEL`, `GEAR_ORDINALS`: distancia al vértice de la curva a la que se lanza el minijuego de reducción, marcha objetivo (2.ª) y textos de marcha.
-- `MINIGAME_TIME_SCALE`: cámara lenta durante los minijuegos.
+- `SCENARIO_TRIGGER_CELLS`: antelación (en celdas) con la que se lanza el minijuego forzado.
+- `shift_width`: anchura aleatoria de la ventana de precisión.
 - `_tick_minigame()`: tiempos límite y comportamiento de cada minijuego.
 
 En `Scripts/taxi/taxi.gd`:
 
-- `ACCEL`, `BRAKE`, `SPEED_CAP` y `speed_limit`: aceleración, frenado y velocidad máxima (el límite lo fija la marcha actual).
-- `CORNER_LOOKAHEAD`, `CORNER_SPEED`, `STEER_SPEED`, `STEER_GAIN`, `MAX_TURN_RATE`: giro suave en las esquinas y velocidad a la que el taxi frena para cada curva.
-- `STOP_GAP`: distancia a la línea del escenario; `coast()` deja rodar el coche durante una calada.
+- `ACCEL`, `BRAKE` y `SPEED_CAP`: aceleración, frenado y velocidad máxima automática.
+- `STOP_GAP`: distancia a la que el taxi se detiene antes de la línea del escenario.
 
 ## Ajustes de vídeo
 
 - Vista 640x360 escalada a 1280x720 con `stretch/mode="viewport"` y escala entera.
 - Filtrado nearest: canvas en `0`, materiales 3D con textura en nearest + mipmaps y billboards en nearest.
 - Snapping de píxel activado para transformaciones y vértices 2D.
-- Texturas importadas sin compresión VRAM (`compress/mode=0`, `detect_3d/compress_to=0`); pasajeros y peatón son sprites de 128x128.
+- Texturas importadas sin compresión VRAM (`compress/mode=0`, `detect_3d/compress_to=0`); los pasajeros son sprites de 128x128.
 
 ## Exportar a .exe para Windows
 
@@ -189,4 +196,4 @@ En Godot, abre **Proyecto → Exportar**, instala las plantillas de exportación
 
 ## Estado
 
-Versión **2.1 modular**. Se han separado taxi, pasajero, ciudad, GPS y HUD en escenas independientes. El gestor principal coordina los sistemas. Cada tramo incluye un escenario urbano (semáforo en rojo, señal de ALTO o peatón cruzando) que fuerza un minijuego de reducción a primera con parada rodada. El HUD usa las fuentes pixeladas Silkscreen (`Sprites/fonts/`) y el taxi gira suave en las curvas. Importación y ejecución verificadas sin errores ni avisos; el código es estáticamente tipado y las constantes compartidas (celda de 30 m, radio de llegada, objetivos del minijuego doble, distancia de parada del escenario) viven en una sola clase. Pendiente: pulir animaciones y arte.
+Versión **2.1 modular**. Se han separado taxi, pasajero, ciudad, GPS y HUD en escenas independientes. El gestor principal coordina los sistemas. Cada tramo incluye un escenario urbano (semáforo en rojo, señal de ALTO o peatón cruzando) que fuerza un minijuego de reducción a primera. Los nuevos cambios de reducción están pendientes de prueba en Godot; el código es estáticamente tipado y las constantes compartidas (celda de 30 m, radio de llegada, objetivos del minijuego doble, distancia de parada del escenario) viven en una sola clase. Pendiente: pulir animaciones y arte.

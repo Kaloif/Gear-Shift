@@ -9,12 +9,14 @@ script = ExtResource("1_taxi")
 [node name="CharacterModel" parent="." unique_id=1380068234 instance=ExtResource("2_model")]
 
 [node name="Camera3D" type="Camera3D" parent="." unique_id=20465990]
-transform = Transform3D(1, 0, 0, 0, 0.9986295, 0.052336, 0, -0.052336, 0.9986295, -0.44, 1.64, 0.56)
+position = Vector3(-0.34, 1.67, 0.67)
+rotation_degrees = Vector3(-12, 0, 0)
+fov = 64.0
 current = true
 near = 0.04
 
 [node name="PassengerSocket" type="Marker3D" parent="." unique_id=182421062]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 0.28, 0.37)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.45, 0.67, 1.06)
 visible = false
 
 [node name="PassengerEntry" type="Marker3D" parent="." unique_id=1776839232]

@@ -1,6 +1,6 @@
 extends Control
 class_name ShiftHUD
-## HUD estilo recreativa/PS1 (640 x 360), con cuatro minijuegos.
+## HUD estilo recreativa/PS1 (640 x 360), con minijuegos de subida y reduccion.
 
 const FONT: Font = preload("res://Sprites/fonts/Silkscreen-Regular.ttf")
 const FONT_BOLD: Font = preload("res://Sprites/fonts/Silkscreen-Bold.ttf")
@@ -62,7 +62,7 @@ func _update_feedback(delta: float) -> void:
 	_flash_time = maxf(0.0, _flash_time - delta)
 
 func _is_fail_phase(value: String) -> bool:
-	return value == "FAIL_LATE" or value == "FAIL_SCENARIO"
+	return value == "FAIL_EARLY" or value == "FAIL_LATE" or value == "FAIL_SCENARIO"
 
 # ---------------------------------------------------------------- primitivas
 
@@ -223,7 +223,6 @@ func _draw() -> void:
 		return
 	_draw_trip_card()
 	_draw_speed_card()
-	_draw_run_card()
 	_draw_gauge()
 	if _is_fail_phase(game.phase):
 		_failing()
@@ -234,12 +233,14 @@ func _draw() -> void:
 	elif game.phase == "TO_PICKUP" or game.phase == "TO_DROPOFF":
 		if game.scenario_state != ShiftTaxiGame.ScenarioState.NONE:
 			_scenario_banner()
-		elif (game.stall_clock <= 0.0 and game.rpm >= ShiftTaxiGame.GOOD_SHIFT_RPM
-				and game.gear < 5):
+		elif game.arrival_stop_pending:
+			if game.gear > 1:
+				_shift_prompt(true, true)
+		elif game.gear > 1 and (game.downshift_pending or game.rpm <= ShiftTaxiGame.GOOD_DOWNSHIFT_RPM):
+			_shift_prompt(true)
+		elif game.rpm >= ShiftTaxiGame.GOOD_SHIFT_RPM and game.gear < 5:
 			_shift_prompt()
-	if game.stall_clock > 0.0:
-		_stalled()
-	if game.message_timer > 0.0:
+	if game.message_timer > 0.0 and not game.shift_active:
 		_draw_toast()
 	_draw_flash()
 
@@ -323,74 +324,13 @@ func _draw_speed_card() -> void:
 	var badge_pos: Vector2 = Vector2(586.0, 32.0)
 	badge("AUTO", badge_pos, 8, MINT)
 
-## Tarjeta de carrera: cronometro, tarifa estimada y cadena de cambios.
-func _draw_run_card() -> void:
-	if game.phase != "TO_PICKUP" and game.phase != "TO_DROPOFF":
-		return
-	var trip: bool = game.phase == "TO_DROPOFF"
-	var chain: bool = game.combo > 0
-	if not trip and not chain:
-		return
-	var rows: int = (2 if trip else 0) + (1 if chain else 0)
-	var pos: Vector2 = Vector2(428.0, 58.0)
-	var accent: Color = GOLD if game.perfect_flash > 0.0 else MINT
-	panel(pos, Vector2(204.0, 12.0 + float(rows) * 16.0), BG, EDGE, accent)
-	var y: float = pos.y + 5.0
-	if trip:
-		var time_base: float = _vbaseline(y, 14.0, 8, true)
-		text("TIEMPO", Vector2(440.0, time_base), 8, MINT)
-		text_right("%.1f s" % game.trip_clock, 620.0, time_base, 8, PAPER, true)
-		y += 16.0
-		var fare_base: float = _vbaseline(y, 14.0, 8, true)
-		text("TARIFA", Vector2(440.0, fare_base), 8, MINT)
-		text_right("%d EUR" % game.projected_fare(), 620.0, fare_base, 8, GOLD, true)
-		y += 16.0
-	if chain:
-		var combo_base: float = _vbaseline(y, 14.0, 8, true)
-		text("CADENA x%d" % game.combo, Vector2(440.0, combo_base), 8, accent, true)
-		var detail: String = "¡PERFECTO!" if game.perfect_flash > 0.0 else "+%d PTS" % (game.combo * 2)
-		text_right(detail, 620.0, combo_base, 8, accent, true)
-
 func _draw_gauge() -> void:
-	panel(Vector2(8.0, 268.0), Vector2(280.0, 84.0), BG, EDGE, GOLD)
-	text("MARCHA", Vector2(20.0, 285.0), 8, MINT)
-	draw_rect(Rect2(18.0, 292.0, 38.0, 46.0), BG_DEEP)
-	draw_rect(Rect2(18.0, 292.0, 38.0, 1.0), EDGE_SOFT)
-	draw_rect(Rect2(18.0, 337.0, 38.0, 1.0), EDGE)
-	draw_rect(Rect2(18.0, 292.0, 1.0, 46.0), EDGE_SOFT)
-	draw_rect(Rect2(55.0, 292.0, 1.0, 46.0), EDGE)
-	text_center(str(game.gear), 37.0, _vbaseline(292.0, 46.0, 32, true), 32, GOLD, true)
-	text("RPM", Vector2(68.0, 287.0), 8, MINT)
-	text_right("%04d" % int(game.rpm), 276.0, 290.0, 16, PAPER, true)
-	var bar_pos: Vector2 = Vector2(68.0, 298.0)
-	var bar_dims: Vector2 = Vector2(208.0, 12.0)
-	draw_rect(Rect2(bar_pos - Vector2(1.0, 1.0), bar_dims + Vector2(2.0, 2.0)), EDGE)
-	draw_rect(Rect2(bar_pos, bar_dims), BG_DEEP)
-	var red_x: float = bar_pos.x + bar_dims.x * (
-		ShiftTaxiGame.DAMAGE_RPM / ShiftTaxiGame.MAX_RPM)
-	draw_rect(Rect2(red_x, bar_pos.y, bar_pos.x + bar_dims.x - red_x, bar_dims.y),
-		Color(0.96, 0.45, 0.43, 0.16))
-	var ratio: float = clampf(game.rpm / ShiftTaxiGame.MAX_RPM, 0.0, 1.0)
-	var fill_color: Color = GOLD
-	if game.rpm >= ShiftTaxiGame.DAMAGE_RPM:
-		fill_color = RED
-	elif game.rpm >= ShiftTaxiGame.GOOD_SHIFT_RPM:
-		fill_color = MINT
-	draw_rect(Rect2(bar_pos, Vector2(bar_dims.x * ratio, bar_dims.y)), fill_color)
-	for tick: int in range(1, 7):
-		var tx: float = bar_pos.x + bar_dims.x * (
-			float(tick) * 1000.0 / ShiftTaxiGame.MAX_RPM)
-		draw_rect(Rect2(roundf(tx), bar_pos.y, 1.0, 4.0), Color(0.0, 0.0, 0.0, 0.35))
-	var good_x: float = bar_pos.x + bar_dims.x * (
-		ShiftTaxiGame.GOOD_SHIFT_RPM / ShiftTaxiGame.MAX_RPM)
-	draw_rect(Rect2(roundf(good_x) - 1.0, bar_pos.y - 2.0, 2.0, bar_dims.y + 4.0), PAPER)
-	draw_rect(Rect2(roundf(good_x) - 3.0, bar_pos.y - 4.0, 6.0, 2.0), GOLD)
-	var cursor_x: float = _key_with_label("E", "CAMBIAR", Vector2(68.0, 322.0))
-	_key_with_label("ESC", "PAUSA", Vector2(cursor_x + 10.0, 322.0))
-	if game.rpm >= ShiftTaxiGame.GOOD_SHIFT_RPM and game.gear < 5 and game.stall_clock <= 0.0:
-		var pulse: float = sin(clock * 8.0) * 0.5 + 0.5
-		var lamp: Color = PAPER.lerp(GOLD, pulse)
-		text_right("¡CAMBIA!", 276.0, _vbaseline(322.0, 16.0, 8, true), 8, lamp, true)
+	# El instrumento principal es el cuentarrevoluciones 3D del salpicadero.
+	panel(Vector2(8.0, 320.0), Vector2(193.0, 32.0), BG, EDGE, GOLD)
+	text("%dª  %04d RPM" % [game.gear, int(game.rpm)], Vector2(16.0, 332.0), 8, GOLD, true)
+	var cursor_x: float = _key_with_label("E", "SUBIR", Vector2(16.0, 337.0))
+	cursor_x = _key_with_label("Q", "BAJAR", Vector2(cursor_x + 5.0, 337.0))
+	_key_with_label("ESC", "PAUSA", Vector2(cursor_x + 5.0, 337.0))
 
 func _key_with_label(key: String, label: String, pos: Vector2) -> float:
 	var dims: Vector2 = keycap(key, pos, 8, GOLD, PAPER)
@@ -401,25 +341,36 @@ func _key_with_label(key: String, label: String, pos: Vector2) -> float:
 
 # ---------------------------------------------------------------- avisos
 
-func _shift_prompt() -> void:
+func _shift_prompt(down: bool = false, full_stop: bool = false) -> void:
+	draw_set_transform(Vector2(0.0, -57.0))
 	var pulse: float = sin(clock * 8.0) * 0.5 + 0.5
 	var accent: Color = GOLD.lerp(GOLD_BRIGHT, pulse)
-	var label: String = "CAMBIA DE MARCHA"
+	var label: String = "REDUCE DE MARCHA" if down else "CAMBIA DE MARCHA"
+	var key: String = "Q" if down else "E"
+	if full_stop:
+		label = "PARADA: REDUCE A 1ª"
+	elif down and game.rpm < ShiftTaxiGame.STALL_RPM:
+		accent = RED.lerp(PAPER, pulse * 0.35)
+		label = "¡REDUCE! RIESGO DE CALADO"
 	var label_w: float = FONT_BOLD.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-	var key_dims: Vector2 = _keycap_size("E", 16)
+	var key_dims: Vector2 = _keycap_size(key, 16)
 	var total_w: float = key_dims.x + 10.0 + label_w
 	var panel_pos: Vector2 = Vector2(roundf(320.0 - (total_w + 36.0) * 0.5), 222.0)
 	panel(panel_pos, Vector2(total_w + 36.0, 38.0), BG, EDGE, accent)
 	var key_pos: Vector2 = Vector2(panel_pos.x + 18.0, 231.0)
-	keycap("E", key_pos, 16, accent, PAPER)
+	keycap(key, key_pos, 16, accent, PAPER)
 	text(label, Vector2(key_pos.x + key_dims.x + 10.0, _vbaseline(222.0, 38.0, 16, true)),
 		16, accent, true)
+	if full_stop or (down and (game.downshift_pending or game.rpm < ShiftTaxiGame.STALL_RPM)):
+		var remaining: float = 1.0
+		if full_stop:
+			remaining = 1.0 - game.stop_clock / ShiftTaxiGame.STOP_GRACE
+		else:
+			remaining = minf(1.0 - game.downshift_clock / ShiftTaxiGame.DOWNSHIFT_GRACE,
+				1.0 - game.stall_clock / ShiftTaxiGame.STALL_GRACE)
+		_progress(Rect2(panel_pos.x + 8.0, 254.0, total_w + 20.0, 3.0), remaining, RED)
 
-func _stalled() -> void:
-	panel(Vector2(226.0, 126.0), Vector2(188.0, 54.0), Color(0.20, 0.06, 0.08, 0.96), RED, RED)
-	text_center("¡CALADO!", 320.0, 152.0, 16, GOLD, true)
-	var left: float = clampf(game.stall_clock / ShiftTaxiGame.STALL_TIME, 0.0, 1.0)
-	_progress(Rect2(244.0, 160.0, 152.0, 8.0), left, GOLD)
+	draw_set_transform(Vector2.ZERO)
 
 func _scenario_banner() -> void:
 	var waiting: bool = game.scenario_state == ShiftTaxiGame.ScenarioState.WAITING
@@ -435,11 +386,10 @@ func _scenario_banner() -> void:
 			fraction = clampf(game.scenario_timer / game.scenario_wait, 0.0, 1.0)
 		_progress(Rect2(350.0, 326.0, 270.0, 10.0), fraction, accent)
 	else:
-		var approach_text: String = ("ALTO SUPERADO: RUEDA HASTA LA LÍNEA"
-			if game.scenario_ready else "SUPERA EL MINIJUEGO PARA REDUCIR")
-		text(approach_text, Vector2(350.0, 318.0), 8, PAPER)
-		var pulse: float = 0.35 + 0.65 * (sin(clock * 6.0) * 0.5 + 0.5)
-		_progress(Rect2(350.0, 326.0, 270.0, 10.0), pulse, accent)
+		keycap("Q", Vector2(350.0, 310.0), 8, GOLD, PAPER)
+		text("REDUCE A 1ª" if game.gear > 1 else "CONFIRMA EL ALTO", Vector2(375.0, 318.0), 8, PAPER)
+		_progress(Rect2(350.0, 326.0, 270.0, 10.0),
+			1.0 - game.stop_clock / ShiftTaxiGame.STOP_GRACE, accent)
 
 func _draw_scenario_icon(kind: RoadScenario.Kind, waiting: bool, top_left: Vector2) -> void:
 	draw_rect(Rect2(top_left, Vector2(36.0, 36.0)), BG_DEEP)
@@ -486,18 +436,18 @@ func _draw_scenario_icon(kind: RoadScenario.Kind, waiting: bool, top_left: Vecto
 
 func _draw_toast() -> void:
 	var label: String = game.message
-	var label_size: int = 16
+	var label_size: int = 8
 	var width: float = FONT_BOLD.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, label_size).x
 	if width > 560.0:
 		label_size = 8
 		width = FONT_BOLD.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, label_size).x
-	var panel_w: float = clampf(width + 36.0, 180.0, 600.0)
+	var panel_w: float = clampf(width + 24.0, 130.0, 423.0)
 	var enter: float = clampf(_toast_age / 0.14, 0.0, 1.0)
 	var offset: float = -8.0 * (1.0 - ease(enter, 0.25))
 	draw_set_transform(Vector2(0.0, roundf(offset)))
-	var pos: Vector2 = Vector2(roundf(320.0 - panel_w * 0.5), 62.0)
-	panel(pos, Vector2(panel_w, 32.0), BG, EDGE, GOLD)
-	text_center(label, 320.0, _vbaseline(pos.y, 32.0, label_size, true), label_size, GOLD, true)
+	var pos: Vector2 = Vector2(8.0, 59.0)
+	panel(pos, Vector2(panel_w, 22.0), BG, EDGE, GOLD)
+	text_center(label, pos.x + panel_w * 0.5, _vbaseline(pos.y, 22.0, label_size, true), label_size, GOLD, true)
 	draw_set_transform(Vector2.ZERO)
 
 # ---------------------------------------------------------------- pantallas
@@ -522,14 +472,18 @@ func _failing() -> void:
 		text_center("ALTO IGNORADO", 320.0, 134.0, 24, RED, true)
 		_divider(98.0, 542.0, 142.0, Color(0.96, 0.45, 0.43, 0.35))
 		var bottom: float = paragraph(game.end_reason, 320.0, 148.0, 440.0, 16, PAPER)
-		text_center("EL TURNO TERMINA AQUÍ  ·  ENTER", 320.0, bottom + 28.0, 16, GOLD, true)
+		text_center("EL TURNO TERMINA AQUÍ", 320.0, bottom + 28.0, 16, GOLD, true)
 	else:
-		text_center("MOTOR DESTRUIDO", 320.0, 134.0, 24, RED, true)
+		var early: bool = game.failed_early
+		var headline: String = game.failure_title
+		if headline.is_empty():
+			headline = "CAMBIO DEMASIADO %s" % ("PRONTO" if early else "TARDE")
+		text_center(headline, 320.0, 134.0, 24, RED, true)
 		_divider(98.0, 542.0, 142.0, Color(0.96, 0.45, 0.43, 0.35))
-		text_center("SOBRERREVOLUCIÓN: SUBISTE TARDE", 320.0, 168.0, 16, PAPER)
+		var subtitle: String = "EL COCHE TIEMBLA Y SE CALA" if early else "SOBRERREVOLUCIÓN: MOTOR DESTRUIDO"
+		text_center(subtitle, 320.0, 168.0, 16, PAPER)
 		var line: String = "PASAJERO: ¡¿PERO QUÉ HACES?!" if game.passenger_onboard else "NOTIFICACIÓN: FIN DEL VIAJE"
 		text_center(line, 320.0, 204.0, 16, GOLD, true)
-		text_center("ENTER = CONTINUAR", 320.0, 226.0, 8, PAPER)
 
 func _game_over() -> void:
 	var pos: Vector2 = Vector2(64.0, 24.0)
@@ -556,27 +510,26 @@ func _game_over() -> void:
 	y += 4.0
 	_dotted(92.0, 548.0, y, RECEIPT_EDGE)
 	y += 8.0
-	var rows: Array[String] = ["CARRERAS", "INGRESOS", "PUNTOS", "CADENA MAX"]
-	var values: Array[String] = ["%d" % game.deliveries, "%d EUR" % game.cash,
-		"%d" % game.score, "x%d" % game.best_combo]
-	for i: int in range(rows.size()):
-		var row_baseline: float = _vbaseline(y, 18.0, 16, false)
+	var rows: Array[String] = ["CARRERAS", "INGRESOS", "PUNTOS"]
+	var values: Array[String] = ["%d" % game.deliveries, "%d EUR" % game.cash, "%d" % game.score]
+	for i: int in range(3):
+		var row_baseline: float = _vbaseline(y, 20.0, 16, false)
 		text(rows[i], Vector2(100.0, row_baseline), 16, INK)
 		text_right(values[i], 540.0, row_baseline, 16, INK, true)
-		y += 17.0
+		y += 20.0
 	y += 3.0
 	_dotted(92.0, 548.0, y, RECEIPT_EDGE)
-	y += 6.0
-	text_center("MEJOR MARCA", 320.0, y + 10.0, 8, INK_SOFT)
-	y += 15.0
+	y += 7.0
+	text_center("MEJOR MARCA", 320.0, y + 11.0, 8, INK_SOFT)
+	y += 17.0
 	text_center("%d CARRERAS  /  %d PUNTOS" % [game.record_trips, game.record_score],
-		320.0, y + 14.0, 16, INK, true)
-	y += 19.0
+		320.0, y + 16.0, 16, INK, true)
+	y += 23.0
 	_dotted(92.0, 548.0, y, RECEIPT_EDGE)
-	y += 6.0
-	text_center("ENTER / R = REINTENTAR", 320.0, y + 14.0, 16, INK, true)
-	y += 19.0
-	text_center("ESC = MENÚ", 320.0, y + 8.0, 8, INK_SOFT)
+	y += 8.0
+	text_center("ENTER / R = REINTENTAR", 320.0, y + 15.0, 16, INK, true)
+	y += 23.0
+	text_center("ESC = MENÚ", 320.0, y + 9.0, 8, INK_SOFT)
 
 func _menu() -> void:
 	var pos: Vector2 = Vector2(52.0, 30.0)
@@ -589,13 +542,8 @@ func _menu() -> void:
 	_divider(92.0, 548.0, 126.0, EDGE)
 	text_center("EL COCHE CONDUCE SOLO.", 320.0, 148.0, 16, PAPER)
 	text_center("TU TRABAJO: CAMBIAR MARCHAS.", 320.0, 170.0, 16, GOLD, true)
-	var label1: String = "INICIAR MINIJUEGO"
-	var key1: Vector2 = _keycap_size("E", 8)
-	var text1_w: float = FONT.get_string_size(label1, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-	var row1_x: float = roundf(320.0 - (key1.x + 6.0 + text1_w) * 0.5)
-	var row1_y: float = 184.0
-	keycap("E", Vector2(row1_x, row1_y), 8, GOLD, PAPER)
-	text(label1, Vector2(row1_x + key1.x + 6.0, _vbaseline(row1_y, key1.y, 8, true)), 8, PAPER)
+	_key_with_label("E", "SUBIR MARCHA", Vector2(210.0, 184.0))
+	_key_with_label("Q", "BAJAR MARCHA", Vector2(330.0, 184.0))
 	var gap: float = 2.0
 	var small: Vector2 = _keycap_size("A", 8)
 	var space_dims: Vector2 = _keycap_size("ESPACIO", 8)
@@ -611,36 +559,31 @@ func _menu() -> void:
 	keycap("ESPACIO", Vector2(key_x, row2_y), 8, MINT, PAPER)
 	key_x += space_dims.x + 6.0
 	text("JUGAR", Vector2(key_x, _vbaseline(row2_y, small.y, 8, true)), 8, PAPER)
-	text_center("CALADA = PIERDES TIEMPO.  SOBRERREVOLUCIÓN = FIN.", 320.0, 240.0, 8, RED)
-	text_center("SEMÁFORO / ALTO / PEATÓN: REDUCE A " + ShiftTaxiGame.GEAR_ORDINALS[1],
-		320.0, 253.0, 8, MINT)
-	text_center("CURVAS: REDUCE A " + ShiftTaxiGame.GEAR_ORDINALS[ShiftTaxiGame.CORNER_GEAR],
-		320.0, 266.0, 8, MINT)
+	text_center("RPM BAJAS: CALADO.  RPM ALTAS: ROTURA DEL MOTOR.", 320.0, 242.0, 8, RED)
+	text_center("PARADAS: Q PARA REDUCIR A PRIMERA", 320.0, 256.0, 8, MINT)
 	text_center("RÉCORD: %d CARRERAS / %d PUNTOS" % [game.record_trips, game.record_score],
-		320.0, 279.0, 8, GOLD)
+		320.0, 270.0, 8, GOLD)
 	var pulse: float = sin(clock * 4.0) * 0.5 + 0.5
-	text_center("ENTER = EMPEZAR", 320.0, 310.0, 24, GOLD.lerp(GOLD_BRIGHT, pulse), true)
+	text_center("ENTER = EMPEZAR", 320.0, 303.0, 24, GOLD.lerp(GOLD_BRIGHT, pulse), true)
 
 # ---------------------------------------------------------------- minijuegos
 
 func _minigame() -> void:
 	var forced: bool = game.shift_forced
-	var accent: Color = RED if forced else GOLD
+	var accent: Color = RED if forced else (MINT if game.shift_direction < 0 else GOLD)
 	var enter: float = clampf(_minigame_age / 0.14, 0.0, 1.0)
 	var slide: float = roundf(-10.0 * (1.0 - ease(enter, 0.25)))
-	draw_set_transform(Vector2(0.0, slide))
+	draw_set_transform(Vector2(0.0, slide - 28.0))
 	panel(Vector2(84.0, 96.0), Vector2(472.0, 132.0), BG, EDGE, accent)
 	if forced:
-		if game.forced_corner:
-			text(ShiftTaxiGame.CORNER_LABEL, Vector2(100.0, 117.0), 16, GOLD, true)
-			text_right("REDUCE A " + ShiftTaxiGame.GEAR_ORDINALS[ShiftTaxiGame.CORNER_GEAR],
-				540.0, 115.0, 8, MINT, true)
-		else:
-			text("ALTO: " + game.scenario_label, Vector2(100.0, 117.0), 16, GOLD, true)
-			text_right("REDUCE A " + ShiftTaxiGame.GEAR_ORDINALS[1], 540.0, 115.0, 8, MINT, true)
+		text("ALTO: " + game.scenario_label, Vector2(100.0, 117.0), 16, GOLD, true)
+		text_right("REDUCE A PRIMERA", 540.0, 115.0, 8, MINT, true)
 	else:
-		text("CAMBIO DE MARCHA  %d > %d" % [game.gear, game.gear + 1],
-			Vector2(100.0, 117.0), 16, GOLD, true)
+		var title: String = "REDUCCIÓN" if game.shift_direction < 0 else "CAMBIO DE MARCHA"
+		if game.arrival_stop_pending and game.shift_direction < 0:
+			title = "PARADA"
+		text("%s  %d > %d" % [title, game.gear, game.shift_target_gear],
+			Vector2(100.0, 117.0), 16, accent, true)
 	_divider(100.0, 540.0, 123.0, EDGE_SOFT)
 	match game.minigame_kind:
 		"TIMING":
@@ -686,6 +629,44 @@ func _minigame() -> void:
 			text_center("DOS PULSOS: ESPACIO EN CADA MARCA", 320.0, 142.0, 16, PAPER)
 			_draw_double_bar(game.dual_hits)
 			text_center("PULSOS SUPERADOS: %d / 2" % game.dual_hits, 320.0, 202.0, 16, GOLD, true)
+		"PUMP":
+			text_center("BOMBEA EL EMBRAGUE: ESPACIO", 320.0, 142.0, 16, PAPER)
+			var count: int = ShiftTaxiGame.PUMP_PRESSES
+			for i: int in range(count):
+				var bx: float = 112.0 + float(i) * 70.0
+				var tint: Color = MINT if i < game.pump_hits else EDGE
+				draw_rect(Rect2(bx, 151.0, 64.0, 29.0), tint)
+				draw_rect(Rect2(bx + 2.0, 153.0, 60.0, 25.0), tint if i < game.pump_hits else BG_DEEP)
+				text_center(str(i + 1), bx + 32.0, _vbaseline(151.0, 29.0, 16, true), 16,
+					INK if i < game.pump_hits else PAPER, true)
+			text_center("PULSACIONES: %d / %d" % [game.pump_hits, count], 320.0, 201.0, 16, GOLD, true)
+			_progress(Rect2(112.0, 212.0, 416.0, 8.0),
+				1.0 - game.minigame_elapsed / ShiftTaxiGame.PUMP_TIME, GOLD)
+		"BALANCE":
+			text_center("MANTÉN Y SUELTA ESPACIO", 320.0, 142.0, 16, PAPER)
+			_precision_bar(150.0, game.shift_value, game.shift_center, game.shift_width)
+			text_center("NO SALGAS DEL VERDE", 320.0, 194.0, 8, MINT, true)
+			_progress(Rect2(112.0, 199.0, 416.0, 6.0),
+				game.balance_elapsed / ShiftTaxiGame.BALANCE_HOLD, MINT)
+			_progress(Rect2(112.0, 212.0, 416.0, 8.0),
+				1.0 - game.minigame_elapsed / ShiftTaxiGame.BALANCE_TIME, GOLD)
+		"MEMORY":
+			var preview: bool = game.minigame_elapsed < ShiftTaxiGame.MEMORY_PREVIEW
+			var instruction: String = "MEMORIZA LAS TECLAS" if preview else "REPITE DE MEMORIA: A S D F"
+			text_center(instruction, 320.0, 142.0, 16, PAPER)
+			for i: int in range(game.sequence.size()):
+				var bx: float = 212.0 + float(i) * 76.0
+				var done: bool = i < game.sequence_index
+				var tint: Color = MINT if done else GOLD
+				var character: String = char(game.sequence[i]) if preview or done else "?"
+				draw_rect(Rect2(bx, 150.0, 64.0, 42.0), tint)
+				draw_rect(Rect2(bx + 2.0, 152.0, 60.0, 38.0), tint if done else BG_DEEP)
+				text_center(character, bx + 32.0, _vbaseline(150.0, 42.0, 24, true), 24,
+					INK if done else PAPER, true)
+			text_center("OBSERVA" if preview else "%d / %d" % [game.sequence_index, game.sequence.size()],
+				320.0, 207.0, 8, MINT, true)
+			_progress(Rect2(112.0, 212.0, 416.0, 8.0),
+				1.0 - game.minigame_elapsed / ShiftTaxiGame.MEMORY_TIME, GOLD)
 	draw_set_transform(Vector2.ZERO)
 
 func _precision_bar(y: float, value: float, center: float, width: float) -> void:

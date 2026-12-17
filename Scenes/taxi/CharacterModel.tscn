@@ -1,13 +1,1042 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://Scripts/taxi/character_model.gd" id="1_model"]
+[ext_resource type="Script" path="res://Scripts/taxi/character_model.gd" id="script"]
+[ext_resource type="Texture2D" path="res://Sprites/cockpit/tachometer.png" id="tach"]
+[ext_resource type="Texture2D" path="res://Sprites/cockpit/gear_gate.png" id="gate"]
+[ext_resource type="Texture2D" path="res://Sprites/cockpit/mirror_empty.png" id="mirror"]
+[ext_resource type="FontFile" path="res://Sprites/fonts/Silkscreen-Regular.ttf" id="font"]
+
+[sub_resource type="BoxMesh" id="Mesh_0"]
+size = Vector3(2.04, 0.47, 4.2)
+
+[sub_resource type="StandardMaterial3D" id="Mat_0"]
+albedo_color = Color(0.83922, 0.63529, 0.23529, 1)
+roughness = 0.92
+shading_mode = 2
+texture_filter = 0
+
+[sub_resource type="BoxMesh" id="Mesh_1"]
+size = Vector3(0.1, 0.24, 2.8)
+
+[sub_resource type="StandardMaterial3D" id="Mat_1"]
+albedo_color = Color(0.94118, 0.76863, 0.37255, 1)
+roughness = 0.92
+shading_mode = 2
+texture_filter = 0
+
+[sub_resource type="BoxMesh" id="Mesh_2"]
+size = Vector3(1.96, 0.21, 1.4)
+
+[sub_resource type="BoxMesh" id="Mesh_3"]
+size = Vector3(1.92, 0.17, 0.12)
+
+[sub_resource type="BoxMesh" id="Mesh_4"]
+size = Vector3(1.97, 0.3, 1.06)
+
+[sub_resource type="BoxMesh" id="Mesh_5"]
+size = Vector3(2.09, 0.16, 0.13)
+
+[sub_resource type="StandardMaterial3D" id="Mat_2"]
+albedo_color = Color(0.1098, 0.16471, 0.19608, 1)
+roughness = 0.92
+shading_mode = 2
+texture_filter = 0
+
+[sub_resource type="BoxMesh" id="Mesh_6"]
+size = Vector3(0.93, 0.18, 0.04)
+
+[sub_resource type="StandardMaterial3D" id="Mat_3"]
+albedo_color = Color(0.066667, 0.098039, 0.11765, 1)
+roughness = 0.92
+shading_mode = 2
+texture_filter = 0
+
+[sub_resource type="BoxMesh" id="Mesh_7"]
+size = Vector3(0.035, 0.14, 0.025)
+
+[sub_resource type="StandardMaterial3D" id="Mat_4"]
+albedo_color = Color(0.50196, 0.57647, 0.58824, 1)
+roughness = 0.92
+shading_mode = 2
+texture_filter = 0
+
+[sub_resource type="BoxMesh" id="Mesh_8"]
+size = Vector3(0.37, 0.22, 0.07)
+
+[sub_resource type="StandardMaterial3D" id="Mat_5"]
+albedo_color = Color(0.91765, 0.89412, 0.72157, 1)
+roughness = 0.92
+shading_mode = 0
+texture_filter = 0
+
+[sub_resource type="BoxMesh" id="Mesh_9"]
+size = Vector3(0.34, 0.18, 0.07)
+
+[sub_resource type="StandardMaterial3D" id="Mat_6"]
+albedo_color = Color(0.78039, 0.32157, 0.28235, 1)
+roughness = 0.92
+shading_mode = 0
+texture_filter = 0
+
+[sub_resource type="CylinderMesh" id="Mesh_10"]
+top_radius = 0.38
+bottom_radius = 0.38
+height = 0.22
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Mesh_11"]
+top_radius = 0.2
+bottom_radius = 0.2
+height = 0.04
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Mesh_12"]
+top_radius = 0.07
+bottom_radius = 0.07
+height = 0.03
+radial_segments = 12
+rings = 1
+
+[sub_resource type="BoxMesh" id="Mesh_13"]
+size = Vector3(0.085, 0.91, 0.095)
+
+[sub_resource type="BoxMesh" id="Mesh_14"]
+size = Vector3(0.09, 0.92, 0.11)
+
+[sub_resource type="BoxMesh" id="Mesh_15"]
+size = Vector3(0.1, 0.83, 0.11)
+
+[sub_resource type="BoxMesh" id="Mesh_16"]
+size = Vector3(2.05, 0.1, 0.15)
+
+[sub_resource type="BoxMesh" id="Mesh_17"]
+size = Vector3(2.07, 0.12, 2.02)
+
+[sub_resource type="BoxMesh" id="Mesh_18"]
+size = Vector3(1.94, 0.035, 1.95)
+
+[sub_resource type="StandardMaterial3D" id="Mat_7"]
+albedo_color = Color(0.50196, 0.4, 0.30588, 1)
+roughness = 0.92
+shading_mode = 2
+texture_filter = 0
+
+[sub_resource type="BoxMesh" id="Mesh_19"]
+size = Vector3(2, 0.1, 0.12)
+
+[sub_resource type="BoxMesh" id="Mesh_20"]
+size = Vector3(0.63, 0.16, 0.33)
+
+[sub_resource type="BoxMesh" id="Mesh_21"]
+size = Vector3(0.105, 0.57, 1.12)
+
+[sub_resource type="BoxMesh" id="Mesh_22"]
+size = Vector3(0.06, 0.48, 1.08)
+
+[sub_resource type="StandardMaterial3D" id="Mat_8"]
+albedo_color = Color(0.20784, 0.28627, 0.31765, 1)
+roughness = 0.92
+shading_mode = 2
+texture_filter = 0
+
+[sub_resource type="BoxMesh" id="Mesh_23"]
+size = Vector3(0.14, 0.08, 0.54)
+
+[sub_resource type="BoxMesh" id="Mesh_24"]
+size = Vector3(0.07, 0.045, 0.15)
+
+[sub_resource type="BoxMesh" id="Mesh_25"]
+size = Vector3(0.012, 0.14, 0.16)
+
+[sub_resource type="StandardMaterial3D" id="Mat_9"]
+albedo_color = Color(0.9098, 0.88627, 0.77647, 1)
+roughness = 0.92
+shading_mode = 2
+texture_filter = 0
+
+[sub_resource type="BoxMesh" id="Mesh_26"]
+size = Vector3(0.09, 0.51, 0.73)
+
+[sub_resource type="BoxMesh" id="Mesh_27"]
+size = Vector3(0.06, 0.33, 0.72)
+
+[sub_resource type="BoxMesh" id="Mesh_28"]
+size = Vector3(0.1, 0.56, 1.12)
+
+[sub_resource type="BoxMesh" id="Mesh_29"]
+size = Vector3(0.06, 0.43, 1.08)
+
+[sub_resource type="BoxMesh" id="Mesh_30"]
+size = Vector3(0.13, 0.08, 0.6)
+
+[sub_resource type="BoxMesh" id="Mesh_31"]
+size = Vector3(1.85, 0.08, 2.7)
+
+[sub_resource type="BoxMesh" id="Mesh_32"]
+size = Vector3(0.67, 0.19, 0.63)
+
+[sub_resource type="StandardMaterial3D" id="Mat_10"]
+albedo_color = Color(0.32157, 0.41569, 0.44706, 1)
+roughness = 0.92
+shading_mode = 2
+texture_filter = 0
+
+[sub_resource type="BoxMesh" id="Mesh_33"]
+size = Vector3(0.64, 0.57, 0.17)
+
+[sub_resource type="BoxMesh" id="Mesh_34"]
+size = Vector3(0.34, 0.25, 0.14)
+
+[sub_resource type="BoxMesh" id="Mesh_35"]
+size = Vector3(1.75, 0.22, 0.55)
+
+[sub_resource type="BoxMesh" id="Mesh_36"]
+size = Vector3(1.75, 0.55, 0.13)
+
+[sub_resource type="BoxMesh" id="Mesh_37"]
+size = Vector3(1.96, 0.3, 0.39)
+
+[sub_resource type="BoxMesh" id="Mesh_38"]
+size = Vector3(1.98, 0.12, 0.43)
+
+[sub_resource type="BoxMesh" id="Mesh_39"]
+size = Vector3(1.9, 0.035, 0.025)
+
+[sub_resource type="BoxMesh" id="Mesh_40"]
+size = Vector3(0.66, 0.34, 0.19)
+
+[sub_resource type="BoxMesh" id="Mesh_41"]
+size = Vector3(0.71, 0.055, 0.27)
+
+[sub_resource type="QuadMesh" id="Mesh_42"]
+size = Vector2(0.3, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="Mat_11"]
+albedo_color = Color(1, 1, 1, 1)
+roughness = 0.92
+shading_mode = 0
+texture_filter = 0
+albedo_texture = ExtResource("tach")
+cull_mode = 2
+
+[sub_resource type="BoxMesh" id="Mesh_43"]
+size = Vector3(0.124, 0.013, 0.012)
+
+[sub_resource type="StandardMaterial3D" id="Mat_12"]
+albedo_color = Color(0.95686, 0.71373, 0.36471, 1)
+roughness = 0.92
+shading_mode = 0
+texture_filter = 0
+
+[sub_resource type="CylinderMesh" id="Mesh_44"]
+top_radius = 0.023
+bottom_radius = 0.023
+height = 0.014
+radial_segments = 12
+rings = 1
+
+[sub_resource type="BoxMesh" id="Mesh_45"]
+size = Vector3(0.14, 0.12, 0.035)
+
+[sub_resource type="BoxMesh" id="Mesh_46"]
+size = Vector3(0.67, 0.36, 0.15)
+
+[sub_resource type="QuadMesh" id="Mesh_47"]
+size = Vector2(0.59, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="Mat_13"]
+albedo_color = Color(0.1451, 0.22745, 0.25098, 1)
+roughness = 0.92
+shading_mode = 0
+texture_filter = 0
+
+[sub_resource type="BoxMesh" id="Mesh_48"]
+size = Vector3(0.71, 0.045, 0.2)
+
+[sub_resource type="BoxMesh" id="Mesh_49"]
+size = Vector3(0.032, 0.065, 0.028)
+
+[sub_resource type="CylinderMesh" id="Mesh_50"]
+top_radius = 0.036
+bottom_radius = 0.036
+height = 0.025
+radial_segments = 8
+rings = 1
+
+[sub_resource type="TorusMesh" id="Mesh_51"]
+inner_radius = 0.198
+outer_radius = 0.25
+rings = 16
+ring_segments = 8
+
+[sub_resource type="BoxMesh" id="Mesh_52"]
+size = Vector3(0.23, 0.05, 0.052)
+
+[sub_resource type="BoxMesh" id="Mesh_53"]
+size = Vector3(0.055, 0.2, 0.05)
+
+[sub_resource type="CylinderMesh" id="Mesh_54"]
+top_radius = 0.082
+bottom_radius = 0.082
+height = 0.065
+radial_segments = 12
+rings = 1
+
+[sub_resource type="BoxMesh" id="Mesh_55"]
+size = Vector3(0.06, 0.035, 0.012)
+
+[sub_resource type="BoxMesh" id="Mesh_56"]
+size = Vector3(0.33, 0.31, 1.05)
+
+[sub_resource type="BoxMesh" id="Mesh_57"]
+size = Vector3(0.34, 0.055, 0.85)
+
+[sub_resource type="QuadMesh" id="Mesh_58"]
+size = Vector2(0.22, 0.23)
+
+[sub_resource type="StandardMaterial3D" id="Mat_14"]
+albedo_color = Color(1, 1, 1, 1)
+roughness = 0.92
+shading_mode = 0
+texture_filter = 0
+albedo_texture = ExtResource("gate")
+cull_mode = 2
+
+[sub_resource type="CylinderMesh" id="Mesh_59"]
+top_radius = 0.022
+bottom_radius = 0.022
+height = 0.27
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Mesh_60"]
+top_radius = 0.058
+bottom_radius = 0.058
+height = 0.09
+radial_segments = 8
+rings = 1
+
+[sub_resource type="BoxMesh" id="Mesh_61"]
+size = Vector3(0.07, 0.008, 0.07)
+
+[sub_resource type="BoxMesh" id="Mesh_62"]
+size = Vector3(0.045, 0.17, 0.05)
+
+[sub_resource type="BoxMesh" id="Mesh_63"]
+size = Vector3(0.55, 0.245, 0.045)
+
+[sub_resource type="QuadMesh" id="Mesh_64"]
+size = Vector2(0.51, 0.205)
+
+[sub_resource type="StandardMaterial3D" id="Mat_15"]
+albedo_color = Color(1, 1, 1, 1)
+roughness = 0.92
+shading_mode = 0
+texture_filter = 0
+albedo_texture = ExtResource("mirror")
+cull_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="Mat_16"]
+albedo_color = Color(1, 1, 1, 1)
+roughness = 0.92
+shading_mode = 0
+texture_filter = 0
+
+[sub_resource type="BoxMesh" id="Mesh_65"]
+size = Vector3(0.42, 0.43, 0.22)
+
+[sub_resource type="StandardMaterial3D" id="Mat_17"]
+albedo_color = Color(0.27451, 0.36471, 0.5098, 1)
+roughness = 0.92
+shading_mode = 2
+texture_filter = 0
+
+[sub_resource type="BoxMesh" id="Mesh_66"]
+size = Vector3(0.24, 0.25, 0.24)
+
+[sub_resource type="StandardMaterial3D" id="Mat_18"]
+albedo_color = Color(0.85098, 0.6549, 0.4902, 1)
+roughness = 0.92
+shading_mode = 2
+texture_filter = 0
+
+[sub_resource type="BoxMesh" id="Mesh_67"]
+size = Vector3(0.25, 0.07, 0.25)
+
+[sub_resource type="BoxMesh" id="Mesh_68"]
+size = Vector3(1, 1, 1)
+
+[sub_resource type="BoxMesh" id="Mesh_69"]
+size = Vector3(0.095, 0.085, 0.11)
 
 [node name="CharacterModel" type="Node3D"]
-script = ExtResource("1_model")
+script = ExtResource("script")
+
+[node name="Exterior" type="Node3D" parent="."]
+
+[node name="Chassis" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(0, 0.43, 0)
+mesh = SubResource("Mesh_0")
+material_override = SubResource("Mat_0")
+
+[node name="SillLeft" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(-1, 0.62, 0.15)
+mesh = SubResource("Mesh_1")
+material_override = SubResource("Mat_1")
+
+[node name="SillRight" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(1, 0.62, 0.15)
+mesh = SubResource("Mesh_1")
+material_override = SubResource("Mat_1")
+
+[node name="Bonnet" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(0, 0.87, -1.47)
+mesh = SubResource("Mesh_2")
+material_override = SubResource("Mat_1")
+
+[node name="BonnetEdge" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(0, 0.77, -2.12)
+mesh = SubResource("Mesh_3")
+material_override = SubResource("Mat_0")
+
+[node name="Boot" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(0, 0.88, 1.6)
+mesh = SubResource("Mesh_4")
+material_override = SubResource("Mat_0")
+
+[node name="FrontBumper" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(0, 0.39, -2.13)
+mesh = SubResource("Mesh_5")
+material_override = SubResource("Mat_2")
+
+[node name="RearBumper" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(0, 0.39, 2.13)
+mesh = SubResource("Mesh_5")
+material_override = SubResource("Mat_2")
+
+[node name="Grille" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(0, 0.65, -2.191)
+mesh = SubResource("Mesh_6")
+material_override = SubResource("Mat_3")
+
+[node name="GrilleSlat0" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(-0.39, 0.65, -2.22)
+mesh = SubResource("Mesh_7")
+material_override = SubResource("Mat_4")
+
+[node name="GrilleSlat1" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(-0.28, 0.65, -2.22)
+mesh = SubResource("Mesh_7")
+material_override = SubResource("Mat_4")
+
+[node name="GrilleSlat2" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(-0.17, 0.65, -2.22)
+mesh = SubResource("Mesh_7")
+material_override = SubResource("Mat_4")
+
+[node name="GrilleSlat3" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(-0.06, 0.65, -2.22)
+mesh = SubResource("Mesh_7")
+material_override = SubResource("Mat_4")
+
+[node name="GrilleSlat4" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(0.05, 0.65, -2.22)
+mesh = SubResource("Mesh_7")
+material_override = SubResource("Mat_4")
+
+[node name="GrilleSlat5" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(0.16, 0.65, -2.22)
+mesh = SubResource("Mesh_7")
+material_override = SubResource("Mat_4")
+
+[node name="GrilleSlat6" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(0.27, 0.65, -2.22)
+mesh = SubResource("Mesh_7")
+material_override = SubResource("Mat_4")
+
+[node name="GrilleSlat7" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(0.38, 0.65, -2.22)
+mesh = SubResource("Mesh_7")
+material_override = SubResource("Mat_4")
+
+[node name="HeadlightL" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(-0.74, 0.69, -2.18)
+mesh = SubResource("Mesh_8")
+material_override = SubResource("Mat_5")
+
+[node name="TailL" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(-0.74, 0.73, 2.15)
+mesh = SubResource("Mesh_9")
+material_override = SubResource("Mat_6")
+
+[node name="HeadlightR" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(0.74, 0.69, -2.18)
+mesh = SubResource("Mesh_8")
+material_override = SubResource("Mat_5")
+
+[node name="TailR" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(0.74, 0.73, 2.15)
+mesh = SubResource("Mesh_9")
+material_override = SubResource("Mat_6")
+
+[node name="WheelLFront" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(-1, 0.39, -1.4)
+mesh = SubResource("Mesh_10")
+material_override = SubResource("Mat_3")
+rotation_degrees = Vector3(0, 0, 90)
+
+[node name="HubLFront" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(-1.11, 0.39, -1.4)
+mesh = SubResource("Mesh_11")
+material_override = SubResource("Mat_4")
+rotation_degrees = Vector3(0, 0, 90)
+
+[node name="HubCenterLFront" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(-1.14, 0.39, -1.4)
+mesh = SubResource("Mesh_12")
+material_override = SubResource("Mat_2")
+rotation_degrees = Vector3(0, 0, 90)
+
+[node name="WheelLRear" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(-1, 0.39, 1.39)
+mesh = SubResource("Mesh_10")
+material_override = SubResource("Mat_3")
+rotation_degrees = Vector3(0, 0, 90)
+
+[node name="HubLRear" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(-1.11, 0.39, 1.39)
+mesh = SubResource("Mesh_11")
+material_override = SubResource("Mat_4")
+rotation_degrees = Vector3(0, 0, 90)
+
+[node name="HubCenterLRear" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(-1.14, 0.39, 1.39)
+mesh = SubResource("Mesh_12")
+material_override = SubResource("Mat_2")
+rotation_degrees = Vector3(0, 0, 90)
+
+[node name="WheelRFront" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(1, 0.39, -1.4)
+mesh = SubResource("Mesh_10")
+material_override = SubResource("Mat_3")
+rotation_degrees = Vector3(0, 0, 90)
+
+[node name="HubRFront" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(1.11, 0.39, -1.4)
+mesh = SubResource("Mesh_11")
+material_override = SubResource("Mat_4")
+rotation_degrees = Vector3(0, 0, 90)
+
+[node name="HubCenterRFront" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(1.14, 0.39, -1.4)
+mesh = SubResource("Mesh_12")
+material_override = SubResource("Mat_2")
+rotation_degrees = Vector3(0, 0, 90)
+
+[node name="WheelRRear" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(1, 0.39, 1.39)
+mesh = SubResource("Mesh_10")
+material_override = SubResource("Mat_3")
+rotation_degrees = Vector3(0, 0, 90)
+
+[node name="HubRRear" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(1.11, 0.39, 1.39)
+mesh = SubResource("Mesh_11")
+material_override = SubResource("Mat_4")
+rotation_degrees = Vector3(0, 0, 90)
+
+[node name="HubCenterRRear" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(1.14, 0.39, 1.39)
+mesh = SubResource("Mesh_12")
+material_override = SubResource("Mat_2")
+rotation_degrees = Vector3(0, 0, 90)
+
+[node name="WindowFrames" type="Node3D" parent="."]
+
+[node name="APillarL" type="MeshInstance3D" parent="WindowFrames"]
+position = Vector3(-1, 1.59, -0.84)
+mesh = SubResource("Mesh_13")
+material_override = SubResource("Mat_2")
+rotation_degrees = Vector3(16, 0, 0)
+
+[node name="BPillarL" type="MeshInstance3D" parent="WindowFrames"]
+position = Vector3(-1, 1.61, 0.62)
+mesh = SubResource("Mesh_14")
+material_override = SubResource("Mat_2")
+
+[node name="CPillarL" type="MeshInstance3D" parent="WindowFrames"]
+position = Vector3(-1, 1.54, 1.3)
+mesh = SubResource("Mesh_15")
+material_override = SubResource("Mat_2")
+rotation_degrees = Vector3(-12, 0, 0)
+
+[node name="APillarR" type="MeshInstance3D" parent="WindowFrames"]
+position = Vector3(1, 1.59, -0.84)
+mesh = SubResource("Mesh_13")
+material_override = SubResource("Mat_2")
+rotation_degrees = Vector3(16, 0, 0)
+
+[node name="BPillarR" type="MeshInstance3D" parent="WindowFrames"]
+position = Vector3(1, 1.61, 0.62)
+mesh = SubResource("Mesh_14")
+material_override = SubResource("Mat_2")
+
+[node name="CPillarR" type="MeshInstance3D" parent="WindowFrames"]
+position = Vector3(1, 1.54, 1.3)
+mesh = SubResource("Mesh_15")
+material_override = SubResource("Mat_2")
+rotation_degrees = Vector3(-12, 0, 0)
+
+[node name="WindshieldHeader" type="MeshInstance3D" parent="WindowFrames"]
+position = Vector3(0, 2.04, -0.71)
+mesh = SubResource("Mesh_16")
+material_override = SubResource("Mat_2")
+
+[node name="Roof" type="MeshInstance3D" parent="WindowFrames"]
+position = Vector3(0, 2.08, 0.32)
+mesh = SubResource("Mesh_17")
+material_override = SubResource("Mat_0")
+
+[node name="RoofLiner" type="MeshInstance3D" parent="WindowFrames"]
+position = Vector3(0, 2.005, 0.34)
+mesh = SubResource("Mesh_18")
+material_override = SubResource("Mat_7")
+
+[node name="RearHeader" type="MeshInstance3D" parent="WindowFrames"]
+position = Vector3(0, 1.93, 1.38)
+mesh = SubResource("Mesh_19")
+material_override = SubResource("Mat_2")
+
+[node name="TaxiSign" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(0, 2.2, 0.2)
+mesh = SubResource("Mesh_20")
+material_override = SubResource("Mat_1")
+
+[node name="TaxiSignFront" type="Label3D" parent="Exterior"]
+position = Vector3(0, 2.2, 0.375)
+text = "TAXI"
+font = ExtResource("font")
+font_size = 26
+pixel_size = 0.004
+outline_size = 0
+modulate = Color(0.12549, 0.16863, 0.18824, 1)
+texture_filter = 0
+no_depth_test = false
 
 [node name="PassengerDoorPivot" type="Node3D" parent="."]
-position = Vector3(1.15, 0.83, 0.0)
+position = Vector3(1.02, 0.8, -0.62)
+
+[node name="DoorShell" type="MeshInstance3D" parent="PassengerDoorPivot"]
+position = Vector3(0, 0.01, 0.57)
+mesh = SubResource("Mesh_21")
+material_override = SubResource("Mat_1")
+
+[node name="DoorTrim" type="MeshInstance3D" parent="PassengerDoorPivot"]
+position = Vector3(-0.065, 0.07, 0.57)
+mesh = SubResource("Mesh_22")
+material_override = SubResource("Mat_8")
+
+[node name="ArmRest" type="MeshInstance3D" parent="PassengerDoorPivot"]
+position = Vector3(-0.1, 0.2, 0.6)
+mesh = SubResource("Mesh_23")
+material_override = SubResource("Mat_7")
+
+[node name="Handle" type="MeshInstance3D" parent="PassengerDoorPivot"]
+position = Vector3(-0.14, 0.25, 0.3)
+mesh = SubResource("Mesh_24")
+material_override = SubResource("Mat_4")
+
+[node name="Check0" type="MeshInstance3D" parent="PassengerDoorPivot"]
+position = Vector3(0.056, 0.09, 0.1)
+mesh = SubResource("Mesh_25")
+material_override = SubResource("Mat_3")
+
+[node name="Check1" type="MeshInstance3D" parent="PassengerDoorPivot"]
+position = Vector3(0.056, 0.09, 0.28)
+mesh = SubResource("Mesh_25")
+material_override = SubResource("Mat_9")
+
+[node name="Check2" type="MeshInstance3D" parent="PassengerDoorPivot"]
+position = Vector3(0.056, 0.09, 0.46)
+mesh = SubResource("Mesh_25")
+material_override = SubResource("Mat_3")
+
+[node name="Check3" type="MeshInstance3D" parent="PassengerDoorPivot"]
+position = Vector3(0.056, 0.09, 0.64)
+mesh = SubResource("Mesh_25")
+material_override = SubResource("Mat_9")
+
+[node name="Check4" type="MeshInstance3D" parent="PassengerDoorPivot"]
+position = Vector3(0.056, 0.09, 0.82)
+mesh = SubResource("Mesh_25")
+material_override = SubResource("Mat_3")
+
+[node name="Check5" type="MeshInstance3D" parent="PassengerDoorPivot"]
+position = Vector3(0.056, 0.09, 1)
+mesh = SubResource("Mesh_25")
+material_override = SubResource("Mat_9")
+
+[node name="RearDoorL" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(-1, 0.89, 0.97)
+mesh = SubResource("Mesh_26")
+material_override = SubResource("Mat_0")
+
+[node name="RearTrimL" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(-0.95, 0.94, 0.97)
+mesh = SubResource("Mesh_27")
+material_override = SubResource("Mat_8")
+
+[node name="RearDoorR" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(1, 0.89, 0.97)
+mesh = SubResource("Mesh_26")
+material_override = SubResource("Mat_0")
+
+[node name="RearTrimR" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(0.95, 0.94, 0.97)
+mesh = SubResource("Mesh_27")
+material_override = SubResource("Mat_8")
+
+[node name="LeftDoor" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(-1.02, 0.89, -0.06)
+mesh = SubResource("Mesh_28")
+material_override = SubResource("Mat_0")
+
+[node name="LeftTrim" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(-0.955, 0.96, -0.06)
+mesh = SubResource("Mesh_29")
+material_override = SubResource("Mat_8")
+
+[node name="LeftArmRest" type="MeshInstance3D" parent="Exterior"]
+position = Vector3(-0.9, 1.1, -0.02)
+mesh = SubResource("Mesh_30")
+material_override = SubResource("Mat_7")
+
+[node name="Cabin" type="Node3D" parent="."]
+
+[node name="Floor" type="MeshInstance3D" parent="Cabin"]
+position = Vector3(0, 0.64, 0.27)
+mesh = SubResource("Mesh_31")
+material_override = SubResource("Mat_2")
+
+[node name="DriverCushion" type="MeshInstance3D" parent="Cabin"]
+position = Vector3(-0.52, 0.78, 0.4)
+mesh = SubResource("Mesh_32")
+material_override = SubResource("Mat_10")
+
+[node name="DriverBack" type="MeshInstance3D" parent="Cabin"]
+position = Vector3(-0.52, 1.05, 0.7)
+mesh = SubResource("Mesh_33")
+material_override = SubResource("Mat_10")
+rotation_degrees = Vector3(-8, 0, 0)
+
+[node name="DriverHeadrest" type="MeshInstance3D" parent="Cabin"]
+position = Vector3(-0.52, 1.45, 0.75)
+mesh = SubResource("Mesh_34")
+material_override = SubResource("Mat_8")
+
+[node name="PassengerCushion" type="MeshInstance3D" parent="Cabin"]
+position = Vector3(0.52, 0.78, 0.4)
+mesh = SubResource("Mesh_32")
+material_override = SubResource("Mat_10")
+
+[node name="PassengerBack" type="MeshInstance3D" parent="Cabin"]
+position = Vector3(0.52, 1.05, 0.7)
+mesh = SubResource("Mesh_33")
+material_override = SubResource("Mat_10")
+rotation_degrees = Vector3(-8, 0, 0)
+
+[node name="PassengerHeadrest" type="MeshInstance3D" parent="Cabin"]
+position = Vector3(0.52, 1.45, 0.75)
+mesh = SubResource("Mesh_34")
+material_override = SubResource("Mat_8")
+
+[node name="RearBench" type="MeshInstance3D" parent="Cabin"]
+position = Vector3(0, 0.8, 1.1)
+mesh = SubResource("Mesh_35")
+material_override = SubResource("Mat_10")
+
+[node name="RearBack" type="MeshInstance3D" parent="Cabin"]
+position = Vector3(0, 1.05, 1.42)
+mesh = SubResource("Mesh_36")
+material_override = SubResource("Mat_10")
 
 [node name="Dashboard" type="Node3D" parent="."]
 
+[node name="DashLower" type="MeshInstance3D" parent="Dashboard"]
+position = Vector3(0, 1.02, -0.66)
+mesh = SubResource("Mesh_37")
+material_override = SubResource("Mat_2")
+
+[node name="DashTop" type="MeshInstance3D" parent="Dashboard"]
+position = Vector3(0, 1.175, -0.79)
+mesh = SubResource("Mesh_38")
+material_override = SubResource("Mat_8")
+
+[node name="TrimLine" type="MeshInstance3D" parent="Dashboard"]
+position = Vector3(0, 1.1, -0.45)
+mesh = SubResource("Mesh_39")
+material_override = SubResource("Mat_7")
+
+[node name="ClusterHousing" type="MeshInstance3D" parent="Dashboard"]
+position = Vector3(-0.31, 1.25, -0.59)
+mesh = SubResource("Mesh_40")
+material_override = SubResource("Mat_3")
+
+[node name="ClusterBrow" type="MeshInstance3D" parent="Dashboard"]
+position = Vector3(-0.31, 1.425, -0.55)
+mesh = SubResource("Mesh_41")
+material_override = SubResource("Mat_8")
+
+[node name="RPMDial" type="Node3D" parent="Dashboard"]
+position = Vector3(-0.30, 1.27, -0.477)
+
+[node name="RPMFace" type="MeshInstance3D" parent="Dashboard/RPMDial"]
+position = Vector3(0, 0, 0)
+mesh = SubResource("Mesh_42")
+material_override = SubResource("Mat_11")
+
+[node name="RPMNeedlePivot" type="Node3D" parent="Dashboard/RPMDial"]
+position = Vector3(0, 0, 0.008)
+rotation_degrees = Vector3(0, 0, 192.2)
+
+[node name="Needle" type="MeshInstance3D" parent="Dashboard/RPMDial/RPMNeedlePivot"]
+position = Vector3(0.062, 0, 0)
+mesh = SubResource("Mesh_43")
+material_override = SubResource("Mat_12")
+
+[node name="Hub" type="MeshInstance3D" parent="Dashboard/RPMDial"]
+position = Vector3(0, 0, 0.018)
+mesh = SubResource("Mesh_44")
+material_override = SubResource("Mat_4")
+rotation_degrees = Vector3(90, 0, 0)
+
+[node name="GearDisplay" type="MeshInstance3D" parent="Dashboard"]
+position = Vector3(-0.02, 1.22, -0.455)
+mesh = SubResource("Mesh_45")
+material_override = SubResource("Mat_3")
+
+[node name="GearNumber" type="Label3D" parent="Dashboard"]
+position = Vector3(-0.02, 1.22, -0.431)
+text = "1"
+font = ExtResource("font")
+font_size = 44
+pixel_size = 0.0022
+outline_size = 0
+modulate = Color(0.97255, 0.83529, 0.54118, 1)
+texture_filter = 0
+no_depth_test = false
+
+[node name="GPSHousing" type="MeshInstance3D" parent="Dashboard"]
+position = Vector3(0.53, 1.24, -0.56)
+mesh = SubResource("Mesh_46")
+material_override = SubResource("Mat_3")
+
 [node name="GPSDisplay" type="MeshInstance3D" parent="Dashboard"]
+position = Vector3(0.53, 1.24, -0.474)
+mesh = SubResource("Mesh_47")
+material_override = SubResource("Mat_13")
+
+[node name="GPSVisor" type="MeshInstance3D" parent="Dashboard"]
+position = Vector3(0.53, 1.425, -0.54)
+mesh = SubResource("Mesh_48")
+material_override = SubResource("Mat_8")
+
+[node name="Vent0" type="MeshInstance3D" parent="Dashboard"]
+position = Vector3(0.18, 1.045, -0.444)
+mesh = SubResource("Mesh_49")
+material_override = SubResource("Mat_3")
+
+[node name="Vent1" type="MeshInstance3D" parent="Dashboard"]
+position = Vector3(0.232, 1.045, -0.444)
+mesh = SubResource("Mesh_49")
+material_override = SubResource("Mat_3")
+
+[node name="Vent2" type="MeshInstance3D" parent="Dashboard"]
+position = Vector3(0.284, 1.045, -0.444)
+mesh = SubResource("Mesh_49")
+material_override = SubResource("Mat_3")
+
+[node name="Vent3" type="MeshInstance3D" parent="Dashboard"]
+position = Vector3(0.336, 1.045, -0.444)
+mesh = SubResource("Mesh_49")
+material_override = SubResource("Mat_3")
+
+[node name="Vent4" type="MeshInstance3D" parent="Dashboard"]
+position = Vector3(0.388, 1.045, -0.444)
+mesh = SubResource("Mesh_49")
+material_override = SubResource("Mat_3")
+
+[node name="Vent5" type="MeshInstance3D" parent="Dashboard"]
+position = Vector3(0.44, 1.045, -0.444)
+mesh = SubResource("Mesh_49")
+material_override = SubResource("Mat_3")
+
+[node name="Climate0" type="MeshInstance3D" parent="Dashboard"]
+position = Vector3(0.38, 0.97, -0.44)
+mesh = SubResource("Mesh_50")
+material_override = SubResource("Mat_4")
+rotation_degrees = Vector3(90, 0, 0)
+
+[node name="Climate1" type="MeshInstance3D" parent="Dashboard"]
+position = Vector3(0.5, 0.97, -0.44)
+mesh = SubResource("Mesh_50")
+material_override = SubResource("Mat_4")
+rotation_degrees = Vector3(90, 0, 0)
+
+[node name="Climate2" type="MeshInstance3D" parent="Dashboard"]
+position = Vector3(0.62, 0.97, -0.44)
+mesh = SubResource("Mesh_50")
+material_override = SubResource("Mat_4")
+rotation_degrees = Vector3(90, 0, 0)
+
+[node name="SteeringWheel" type="Node3D" parent="Cabin"]
+position = Vector3(-0.52, 1.13, -0.25)
+
+[node name="Rim" type="MeshInstance3D" parent="Cabin/SteeringWheel"]
+position = Vector3(0, 0, 0)
+mesh = SubResource("Mesh_51")
+material_override = SubResource("Mat_3")
+rotation_degrees = Vector3(90, 0, 0)
+
+[node name="SpokeLeft" type="MeshInstance3D" parent="Cabin/SteeringWheel"]
+position = Vector3(-0.115, 0, 0)
+mesh = SubResource("Mesh_52")
+material_override = SubResource("Mat_8")
+
+[node name="SpokeRight" type="MeshInstance3D" parent="Cabin/SteeringWheel"]
+position = Vector3(0.115, 0, 0)
+mesh = SubResource("Mesh_52")
+material_override = SubResource("Mat_8")
+
+[node name="SpokeBottom" type="MeshInstance3D" parent="Cabin/SteeringWheel"]
+position = Vector3(0, -0.106, 0)
+mesh = SubResource("Mesh_53")
+material_override = SubResource("Mat_8")
+
+[node name="Hub" type="MeshInstance3D" parent="Cabin/SteeringWheel"]
+position = Vector3(0, 0, 0.023)
+mesh = SubResource("Mesh_54")
+material_override = SubResource("Mat_2")
+rotation_degrees = Vector3(90, 0, 0)
+
+[node name="Badge" type="MeshInstance3D" parent="Cabin/SteeringWheel"]
+position = Vector3(0, 0, 0.061)
+mesh = SubResource("Mesh_55")
+material_override = SubResource("Mat_7")
+
+[node name="CenterConsole" type="Node3D" parent="Cabin"]
+
+[node name="ConsoleBase" type="MeshInstance3D" parent="Cabin/CenterConsole"]
+position = Vector3(0.15, 0.82, 0.08)
+mesh = SubResource("Mesh_56")
+material_override = SubResource("Mat_2")
+
+[node name="ConsoleTop" type="MeshInstance3D" parent="Cabin/CenterConsole"]
+position = Vector3(0.15, 0.99, 0.08)
+mesh = SubResource("Mesh_57")
+material_override = SubResource("Mat_8")
+
+[node name="Gate" type="MeshInstance3D" parent="Cabin/CenterConsole"]
+position = Vector3(0.15, 1.023, -0.09)
+mesh = SubResource("Mesh_58")
+material_override = SubResource("Mat_14")
+rotation_degrees = Vector3(-90, 0, 0)
+
+[node name="GearLeverPivot" type="Node3D" parent="Cabin/CenterConsole"]
+position = Vector3(0.15, 1.04, -0.09)
+rotation_degrees = Vector3(-15, 0, 15)
+
+[node name="Shaft" type="MeshInstance3D" parent="Cabin/CenterConsole/GearLeverPivot"]
+position = Vector3(0, 0.135, 0)
+mesh = SubResource("Mesh_59")
+material_override = SubResource("Mat_4")
+
+[node name="Knob" type="MeshInstance3D" parent="Cabin/CenterConsole/GearLeverPivot"]
+position = Vector3(0, 0.27, 0)
+mesh = SubResource("Mesh_60")
+material_override = SubResource("Mat_3")
+
+[node name="KnobTop" type="MeshInstance3D" parent="Cabin/CenterConsole/GearLeverPivot"]
+position = Vector3(0, 0.318, 0)
+mesh = SubResource("Mesh_61")
+material_override = SubResource("Mat_7")
+
+[node name="Grip" type="Marker3D" parent="Cabin/CenterConsole/GearLeverPivot"]
+position = Vector3(0, 0.27, 0)
+
+[node name="MirrorRig" type="Node3D" parent="Cabin"]
+position = Vector3(0.39, 1.83, -0.64)
+
+[node name="Mount" type="MeshInstance3D" parent="Cabin/MirrorRig"]
+position = Vector3(0, 0.13, -0.025)
+mesh = SubResource("Mesh_62")
+material_override = SubResource("Mat_2")
+
+[node name="Frame" type="MeshInstance3D" parent="Cabin/MirrorRig"]
+position = Vector3(0, 0, 0)
+mesh = SubResource("Mesh_63")
+material_override = SubResource("Mat_3")
+
+[node name="Glass" type="MeshInstance3D" parent="Cabin/MirrorRig"]
+position = Vector3(0, 0, 0.025)
+mesh = SubResource("Mesh_64")
+material_override = SubResource("Mat_15")
+
+[node name="MirrorPassenger" type="MeshInstance3D" parent="Cabin/MirrorRig"]
+position = Vector3(0, 0, 0.03)
+mesh = SubResource("Mesh_64")
+material_override = SubResource("Mat_16")
+visible = false
+
+[node name="DriverRig" type="Node3D" parent="Cabin"]
+
+[node name="Torso" type="MeshInstance3D" parent="Cabin/DriverRig"]
+position = Vector3(-0.52, 1.04, 0.54)
+mesh = SubResource("Mesh_65")
+material_override = SubResource("Mat_17")
+
+[node name="Head" type="MeshInstance3D" parent="Cabin/DriverRig"]
+position = Vector3(-0.52, 1.6, 0.79)
+mesh = SubResource("Mesh_66")
+material_override = SubResource("Mat_18")
+
+[node name="Hair" type="MeshInstance3D" parent="Cabin/DriverRig"]
+position = Vector3(-0.52, 1.725, 0.79)
+mesh = SubResource("Mesh_67")
+material_override = SubResource("Mat_3")
+
+[node name="LeftArm" type="Node3D" parent="Cabin/DriverRig"]
+
+[node name="Upper" type="MeshInstance3D" parent="Cabin/DriverRig/LeftArm"]
+transform = Transform3D(-0.11105, 0.02990, 0.00000, -0.07000, -0.26000, -0.26000, -0.02077, -0.07714, 0.08273, -0.75500, 1.09000, 0.38000)
+mesh = SubResource("Mesh_68")
+material_override = SubResource("Mat_17")
+
+[node name="Forearm" type="MeshInstance3D" parent="Cabin/DriverRig/LeftArm"]
+transform = Transform3D(0.06256, -0.07149, 0.00000, 0.08000, 0.07000, -0.46000, 0.06966, 0.06095, 0.02139, -0.75000, 0.99500, 0.02000)
+mesh = SubResource("Mesh_68")
+material_override = SubResource("Mat_17")
+
+[node name="Hand" type="MeshInstance3D" parent="Cabin/DriverRig/LeftArm"]
+position = Vector3(-0.71, 1.03, -0.21)
+mesh = SubResource("Mesh_69")
+material_override = SubResource("Mat_18")
+
+[node name="RightArm" type="Node3D" parent="Cabin/DriverRig"]
+
+[node name="Upper" type="MeshInstance3D" parent="Cabin/DriverRig/RightArm"]
+transform = Transform3D(-0.10704, -0.04205, 0.00000, 0.11000, -0.28000, -0.22000, 0.02482, -0.06318, 0.09283, -0.24500, 1.08000, 0.40000)
+mesh = SubResource("Mesh_68")
+material_override = SubResource("Mat_17")
+
+[node name="Forearm" type="MeshInstance3D" parent="Cabin/DriverRig/RightArm"]
+transform = Transform3D(0.05137, 0.07991, -0.00000, -0.14000, 0.09000, -0.50000, -0.07582, 0.04874, 0.03000, -0.26000, 0.98500, 0.04000)
+mesh = SubResource("Mesh_68")
+material_override = SubResource("Mat_17")
+
+[node name="Hand" type="MeshInstance3D" parent="Cabin/DriverRig/RightArm"]
+position = Vector3(-0.33, 1.03, -0.21)
+mesh = SubResource("Mesh_69")
+material_override = SubResource("Mat_18")
