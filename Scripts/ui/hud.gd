@@ -326,11 +326,46 @@ func _draw_speed_card() -> void:
 
 func _draw_gauge() -> void:
 	# El instrumento principal es el cuentarrevoluciones 3D del salpicadero.
-	panel(Vector2(8.0, 320.0), Vector2(193.0, 32.0), BG, EDGE, GOLD)
-	text("%dª  %04d RPM" % [game.gear, int(game.rpm)], Vector2(16.0, 332.0), 8, GOLD, true)
-	var cursor_x: float = _key_with_label("E", "SUBIR", Vector2(16.0, 337.0))
-	cursor_x = _key_with_label("Q", "BAJAR", Vector2(cursor_x + 5.0, 337.0))
-	_key_with_label("ESC", "PAUSA", Vector2(cursor_x + 5.0, 337.0))
+	panel(Vector2(8.0, 284.0), Vector2(193.0, 68.0), BG, EDGE, GOLD)
+	var rpm_tint: Color = PAPER
+	if game.rpm >= ShiftTaxiGame.DAMAGE_RPM:
+		rpm_tint = RED
+	elif game.gear < 5 and game.rpm >= ShiftTaxiGame.GOOD_SHIFT_RPM:
+		rpm_tint = MINT
+	text("%dª  %04d RPM" % [game.gear, int(game.rpm)], Vector2(16.0, 299.0), 8, rpm_tint, true)
+	var bar_pos: Vector2 = Vector2(16.0, 305.0)
+	var bar_width: float = 177.0
+	var bar_height: float = 13.0
+	var ideal_center: float = bar_pos.x + ((ShiftTaxiGame.GOOD_SHIFT_RPM + ShiftTaxiGame.DAMAGE_RPM)
+		* 0.5 / ShiftTaxiGame.MAX_RPM) * bar_width
+	text_center("CAMBIO", roundf(ideal_center), 299.0, 8, MINT, true)
+	_draw_rpm_bar(bar_pos, bar_width, bar_height)
+	var cursor_x: float = _key_with_label("E", "SUBIR", Vector2(16.0, 335.0))
+	cursor_x = _key_with_label("Q", "BAJAR", Vector2(cursor_x + 5.0, 335.0))
+	_key_with_label("ESC", "PAUSA", Vector2(cursor_x + 5.0, 335.0))
+
+func _draw_rpm_bar(pos: Vector2, width: float, height: float) -> void:
+	var max_rpm: float = ShiftTaxiGame.MAX_RPM
+	var damage_rpm: float = ShiftTaxiGame.DAMAGE_RPM
+	draw_rect(Rect2(pos - Vector2(1.0, 1.0), Vector2(width + 2.0, height + 2.0)), EDGE)
+	draw_rect(Rect2(pos, Vector2(width, height)), Color("#162833"))
+	# Zona baja (riesgo de calado) y zona neutra.
+	var stall_x: float = roundf(pos.x + ShiftTaxiGame.STALL_RPM / max_rpm * width)
+	draw_rect(Rect2(pos.x, pos.y, maxf(0.0, stall_x - pos.x), height), Color("#213646"))
+	# Zona ideal para subir de marcha: GOOD_SHIFT_RPM .. DAMAGE_RPM.
+	var ideal_x0: float = roundf(pos.x + ShiftTaxiGame.GOOD_SHIFT_RPM / max_rpm * width)
+	var ideal_x1: float = roundf(pos.x + damage_rpm / max_rpm * width)
+	var ideal_w: float = maxf(1.0, ideal_x1 - ideal_x0)
+	draw_rect(Rect2(ideal_x0, pos.y, ideal_w, height), MINT)
+	draw_rect(Rect2(ideal_x0, pos.y, ideal_w, 1.0), Color(1.0, 1.0, 1.0, 0.32))
+	# Zona roja: sobrerrevolucion.
+	draw_rect(Rect2(ideal_x1, pos.y, maxf(1.0, pos.x + width - ideal_x1), height), RED.darkened(0.12))
+	draw_rect(Rect2(ideal_x0, pos.y - 2.0, 1.0, height + 4.0), PAPER)
+	draw_rect(Rect2(ideal_x1 - 1.0, pos.y - 2.0, 1.0, height + 4.0), PAPER)
+	# Aguja de RPM actual.
+	var cursor_x: float = roundf(pos.x + clampf(game.rpm / max_rpm, 0.0, 1.0) * width)
+	draw_rect(Rect2(cursor_x - 1.0, pos.y - 3.0, 3.0, height + 6.0), Color(0.0, 0.0, 0.0, 0.65))
+	draw_rect(Rect2(cursor_x, pos.y - 2.0, 1.0, height + 4.0), PAPER)
 
 func _key_with_label(key: String, label: String, pos: Vector2) -> float:
 	var dims: Vector2 = keycap(key, pos, 8, GOLD, PAPER)

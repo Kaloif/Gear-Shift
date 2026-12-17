@@ -29,16 +29,21 @@ Scenario flow, all in `ShiftTaxiGame`:
    `rng.randi_range(3, path.size() - 3)`, stores `scenario_path_index`,
    `scenario_cell`, `scenario_stop` (cell – forward × `TaxiCar.STOP_GAP`) and
    spawns a `RoadScenario` rotated to face the taxi.
-2. One cell before that index (`SCENARIO_TRIGGER_CELLS`) `_drive()` calls
-   `_start_scenario()`, which sets `ScenarioState.APPROACH` and runs
-   `_begin_minigame(true)` — a **forced** minigame (`shift_forced`).
+2. When the taxi gets within `SCENARIO_TRIGGER_DISTANCE` of `scenario_stop`,
+   `_drive()` calls `_start_scenario()`, which sets `ScenarioState.APPROACH`
+   and runs `_begin_minigame(true)` — a **forced** minigame (`shift_forced`).
+   If the taxi reaches `SCENARIO_SAFE_DISTANCE` from the stop still in
+   `gear > 1`, `_check_scenario_distance()` fails the scenario at once: the
+   downshift must be completed before that safe distance, never waited for
+   while stopped.
 3. `_update_scenario()` drives through the remaining waypoints with
    `TaxiCar.drive_to()`, stops exactly on `scenario_stop`, then enters
    `ScenarioState.WAITING`: the pedestrian starts crossing and `scenario_timer`
    counts `SCENARIO_WAITS[kind]` seconds down.
 4. Winning the forced minigame calls `_shift_success()` → `_resolve_scenario()`
-   (gear 1, wait starts). Failing or timing out calls `_fail()` →
-   `_scenario_fail()` → `phase = "FAIL_SCENARIO"` and game over.
+   (gear 1, approach/stop/wait starts). Failing, timing out or reaching the
+   safe distance without gear 1 calls `_fail()`/`_scenario_fail()` →
+   `phase = "FAIL_SCENARIO"` and game over.
 5. `_clear_scenario()` restores free driving, turns the light green and retires
    the plan (`scenario_path_index = -1`), otherwise `_scenario_due()` would
    re-trigger the same scenario forever. `_on_route_end()` / `_restart()` free

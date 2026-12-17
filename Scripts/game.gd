@@ -11,29 +11,52 @@ const GPSScene: PackedScene = preload("res://Scenes/ui/GPS.tscn")
 const HUDScene: PackedScene = preload("res://Scenes/ui/HUD.tscn")
 const BoardingCutsceneScene: PackedScene = preload("res://Scenes/cutscenes/BoardingCutscene.tscn")
 const SFX_ENGINE: AudioStream = preload("res://audio/engine.wav")
+const SFX_ENGINE_DRIVE: AudioStream = preload("res://audio/engine_drive.wav")
+const SFX_ROAD: AudioStream = preload("res://audio/road_noise.wav")
+const SFX_SHIFT_UP: AudioStream = preload("res://audio/gear_up.wav")
+const SFX_SHIFT_DOWN: AudioStream = preload("res://audio/gear_down.wav")
+const SFX_ARCADE: AudioStream = preload("res://audio/arcade_theme.wav")
 const SFX_SUCCESS: AudioStream = preload("res://audio/success.wav")
 const SFX_FAILURE: AudioStream = preload("res://audio/failure.wav")
 const SFX_PASSENGER: AudioStream = preload("res://audio/passenger.wav")
 
 const GPS_SIZE: Vector2i = Vector2i(256, 160)
+const ROAD_VOLUME_MIN_DB: float = -52.0
+const ROAD_VOLUME_MAX_DB: float = -27.0
+const ROAD_PITCH_MIN: float = 0.88
+const ROAD_PITCH_MAX: float = 1.12
+const ENGINE_VOLUME_DRIVE_DB: float = -7.0
+const ENGINE_VOLUME_AMBIENT_DB: float = -18.0
+const ENGINE_VOLUME_PAUSE_DB: float = -30.0
+const ENGINE_DRIVE_VOLUME_MIN_DB: float = -26.0
+const ENGINE_DRIVE_VOLUME_MAX_DB: float = -9.0
+const ENGINE_DRIVE_PITCH_MIN: float = 0.8
+const ENGINE_DRIVE_PITCH_MAX: float = 2.1
+const SHIFT_VOLUME_DB: float = -18.0
+const SFX_VOLUME_DB: float = -7.0
+const SILENT_DB: float = -60.0
+const MUSIC_VOLUME_DB: float = -34.0
 
-# Cada marcha tiene un tope de velocidad; el RPM sube con la velocidad hasta el rojo.
-# RATIOS[i] = (DAMAGE_RPM - IDLE_RPM) / tope de la marcha (la 5a cruza por debajo del rojo).
-const RATIOS: Array[float] = [0.0, 712.5, 475.0, 356.25, 285.0, 215.0]
-const GEAR_TOP_SPEEDS: Array[float] = [0.0, 8.0, 12.0, 16.0, 20.0, TaxiCar.SPEED_CAP]
+# Cada marcha tiene un tope de velocidad; el RPM depende solo de velocidad y marcha.
+# RATIOS[i] = (DAMAGE_RPM - IDLE_RPM) / GEAR_TOP_SPEEDS[i] en 1a-4a; la 5a es
+# mas larga para que al subir de marcha el RPM caiga de golpe.
+const RATIOS: Array[float] = [0.0, 814.2857, 542.8571, 393.1034, 285.0, 190.0]
+const GEAR_TOP_SPEEDS: Array[float] = [0.0, 7.0, 10.5, 14.5, 20.0, TaxiCar.SPEED_CAP]
 const IDLE_RPM: float = 850.0
 const MAX_RPM: float = 7200.0
 const MIN_SHIFT_RPM: float = 3500.0
 const GOOD_SHIFT_RPM: float = 4200.0
 const DAMAGE_RPM: float = 6550.0
 # Reduccion: margen para reaccionar antes de que el motor se cale.
-const MAX_DOWNSHIFT_RPM: float = 3200.0
+const MAX_DOWNSHIFT_RPM: float = 3000.0
 const GOOD_DOWNSHIFT_RPM: float = 3000.0
 const STALL_RPM: float = 2300.0
 const STALL_GRACE: float = 1.6
-# Velocidad mínima de cada marcha al frenar (m/s). Una curva de 6 m/s
-# pide reducir hasta segunda si es necesario, sin obligar a parar.
-const DOWNSHIFT_SPEEDS: Array[float] = [0.0, 0.0, 5.5, 8.0, 11.0, 14.0]
+# Velocidad máxima al acercarse a una parada obligatoria ya en primera.
+const STOP_APPROACH_SPEED: float = 4.5
+# Velocidad mínima de cada marcha al frenar (m/s). Al reducir, el RPM de la
+# marcha inferior queda por debajo de GOOD_SHIFT_RPM (sin aviso de subir).
+const DOWNSHIFT_SPEEDS: Array[float] = [0.0, 0.0, 4.0, 6.0, 8.3, 11.3]
 const DOWNSHIFT_GRACE: float = 2.5
 const STOP_GRACE: float = 2.5
 const ARRIVAL_BRAKE_MARGIN: float = 3.0
@@ -54,7 +77,13 @@ const SEQUENCE_KEYS: Array[int] = [KEY_A, KEY_S, KEY_D, KEY_F]
 # ESCENARIOS URBANOS: aparecen en la ruta y obligan a reducir a primera.
 enum ScenarioState { NONE, APPROACH, WAITING }
 
-const SCENARIO_TRIGGER_CELLS: int = 1
+# Distancia (m) a la linea de parada para lanzar el escenario. Se lanza lo
+# bastante cerca para que el taxi no tarde en llegar, pero con margen para
+# completar el minijuego forzado antes de la distancia segura.
+const SCENARIO_TRIGGER_DISTANCE: float = 16.0
+# Si la reduccion no esta completada al llegar a esta distancia, el escenario
+# falla en el acto: no se espera parado a que el jugador cambie de marcha.
+const SCENARIO_SAFE_DISTANCE: float = 6.0
 const SCENARIO_WAITS: Array[float] = [3.0, 1.8, 2.8]
 const SCENARIO_LABELS: Array[String] = [
 	"SEMÁFORO EN ROJO",
@@ -82,6 +111,9 @@ var hud: ShiftHUD = null
 var passenger: PassengerModel = null
 var marker: Node3D = null
 var engine_player: AudioStreamPlayer = null
+var engine_drive_player: AudioStreamPlayer = null
+var road_player: AudioStreamPlayer = null
+var music_player: AudioStreamPlayer = null
 var fx_player: AudioStreamPlayer = null
 var current_grid: Vector2i = Vector2i.ZERO
 var pickup_grid: Vector2i = Vector2i.ZERO
@@ -156,6 +188,10 @@ var scenario_cycle: int = 0
 var scenario_started: bool = false
 var shift_forced: bool = false
 
+var weather: WeatherSystem = null
+var world_environment: WorldEnvironment = null
+var sun: DirectionalLight3D = null
+
 func _ready() -> void:
 	rng.randomize()
 	_create_environment()
@@ -164,6 +200,7 @@ func _ready() -> void:
 	add_child(city)
 	city.build_city(rng.randi_range(1, 2000000000))
 	_create_taxi()
+	_create_weather()
 	_create_audio()
 	_create_gps()
 	var layer: CanvasLayer = CanvasLayer.new()
@@ -178,7 +215,7 @@ func _ready() -> void:
 	phase = "MENU"
 
 func _create_environment() -> void:
-	var env_node: WorldEnvironment = WorldEnvironment.new()
+	world_environment = WorldEnvironment.new()
 	var env: Environment = Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("#92a3ad")
@@ -188,13 +225,23 @@ func _create_environment() -> void:
 	env.fog_enabled = true
 	env.fog_light_color = Color("#92a3ad")
 	env.fog_density = 0.006
-	env_node.environment = env
-	add_child(env_node)
-	var sun: DirectionalLight3D = DirectionalLight3D.new()
+	world_environment.environment = env
+	add_child(world_environment)
+	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, -30, 0)
 	sun.light_energy = 1.3
 	sun.shadow_enabled = false
 	add_child(sun)
+
+func _create_weather() -> void:
+	weather = WeatherSystem.new()
+	weather.name = "Clima"
+	add_child(weather)
+	if world_environment == null or world_environment.environment == null or sun == null or camera == null:
+		return
+	weather.setup(world_environment.environment, sun, camera)
+	weather.apply_random(true)
+	weather.set_paused(phase == "PAUSE" or phase == "MENU")
 
 func _solid(parent: Node3D, p: Vector3, dimensions: Vector3, color: Color) -> MeshInstance3D:
 	var item: MeshInstance3D = MeshInstance3D.new()
@@ -218,22 +265,41 @@ func _create_taxi() -> void:
 	taxi.set_dashboard_state(rpm, gear)
 
 func _create_audio() -> void:
+	AudioUtil.enable_loop(SFX_ENGINE)
 	engine_player = AudioStreamPlayer.new()
 	engine_player.stream = SFX_ENGINE
-	engine_player.volume_db = -22.0
+	engine_player.volume_db = ENGINE_VOLUME_AMBIENT_DB
 	add_child(engine_player)
-	var engine_wav: AudioStreamWAV = SFX_ENGINE as AudioStreamWAV
-	if engine_wav != null:
-		engine_wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	engine_player.play()
+	AudioUtil.enable_loop(SFX_ENGINE_DRIVE)
+	engine_drive_player = AudioStreamPlayer.new()
+	engine_drive_player.stream = SFX_ENGINE_DRIVE
+	engine_drive_player.volume_db = SILENT_DB
+	engine_drive_player.pitch_scale = ENGINE_DRIVE_PITCH_MIN
+	add_child(engine_drive_player)
+	engine_drive_player.play()
+	AudioUtil.enable_loop(SFX_ROAD)
+	road_player = AudioStreamPlayer.new()
+	road_player.stream = SFX_ROAD
+	road_player.volume_db = SILENT_DB
+	road_player.pitch_scale = ROAD_PITCH_MIN
+	add_child(road_player)
+	road_player.play()
+	AudioUtil.enable_loop(SFX_ARCADE)
+	music_player = AudioStreamPlayer.new()
+	music_player.stream = SFX_ARCADE
+	music_player.volume_db = MUSIC_VOLUME_DB
+	add_child(music_player)
+	music_player.play()
 	fx_player = AudioStreamPlayer.new()
-	fx_player.volume_db = -7.0
+	fx_player.volume_db = SFX_VOLUME_DB
 	add_child(fx_player)
 
-func _sound(sfx: AudioStream) -> void:
+func _sound(sfx: AudioStream, volume_db: float = SFX_VOLUME_DB) -> void:
 	if fx_player != null:
 		fx_player.stop()
 		fx_player.stream = sfx
+		fx_player.volume_db = volume_db
 		fx_player.play()
 
 func _create_gps() -> void:
@@ -301,14 +367,58 @@ func _input(event: InputEvent) -> void:
 func _is_driving() -> bool:
 	return phase == "TO_PICKUP" or phase == "TO_DROPOFF"
 
+func _rpm_for(gear_index: int, velocity: float) -> float:
+	var index: int = clampi(gear_index, 1, RATIOS.size() - 1)
+	return clampf(IDLE_RPM + maxf(0.0, velocity) * RATIOS[index], IDLE_RPM, MAX_RPM)
+
+func _exit_tree() -> void:
+	for player: AudioStreamPlayer in [engine_player, engine_drive_player, road_player, music_player, fx_player]:
+		if player != null:
+			player.stop()
+			player.stream = null
+
 func _process(delta: float) -> void:
-	if phase == "PAUSE":
+	var minigame_active: bool = shift_active and _is_driving()
+	var paused: bool = phase == "PAUSE"
+	if weather != null:
+		weather.set_paused(paused or phase == "MENU")
+		weather.set_minigame_ducked(minigame_active)
+	# Solo se pausa de verdad con ESC; en minijuego el fondo baja mucho de volumen.
+	for player: AudioStreamPlayer in [engine_player, engine_drive_player, road_player, music_player]:
+		if player != null:
+			player.stream_paused = paused
+	if paused:
 		if engine_player != null:
-			engine_player.volume_db = -35.0
+			engine_player.volume_db = ENGINE_VOLUME_PAUSE_DB
+		if engine_drive_player != null:
+			engine_drive_player.volume_db = SILENT_DB
+		if road_player != null:
+			road_player.volume_db = SILENT_DB
 		return
+	if music_player != null:
+		music_player.volume_db = MUSIC_VOLUME_DB
 	if engine_player != null:
 		engine_player.pitch_scale = clampf(rpm / 2400.0, 0.6, 3.3)
-		engine_player.volume_db = -17.0 if _is_driving() else -29.0
+		engine_player.volume_db = ENGINE_VOLUME_DRIVE_DB if _is_driving() else ENGINE_VOLUME_AMBIENT_DB
+	if engine_drive_player != null:
+		var rpm_ratio: float = clampf((rpm - IDLE_RPM) / (MAX_RPM - IDLE_RPM), 0.0, 1.0)
+		var drive_target: float = SILENT_DB
+		if _is_driving():
+			drive_target = lerpf(ENGINE_DRIVE_VOLUME_MIN_DB, ENGINE_DRIVE_VOLUME_MAX_DB, rpm_ratio)
+		engine_drive_player.volume_db = move_toward(engine_drive_player.volume_db, drive_target, delta * 36.0)
+		engine_drive_player.pitch_scale = lerpf(ENGINE_DRIVE_PITCH_MIN, ENGINE_DRIVE_PITCH_MAX, rpm_ratio)
+	if road_player != null:
+		var speed_ratio: float = clampf(speed / TaxiCar.SPEED_CAP, 0.0, 1.0)
+		var road_target: float = SILENT_DB
+		if _is_driving():
+			road_target = lerpf(ROAD_VOLUME_MIN_DB, ROAD_VOLUME_MAX_DB, sqrt(speed_ratio))
+		road_player.volume_db = move_toward(road_player.volume_db, road_target, delta * 40.0)
+		road_player.pitch_scale = lerpf(ROAD_PITCH_MIN, ROAD_PITCH_MAX, speed_ratio)
+	if minigame_active:
+		# El fondo sigue sonando, pero muy bajo, para no tapar el minijuego.
+		for player: AudioStreamPlayer in [engine_player, engine_drive_player, road_player, music_player]:
+			if player != null:
+				player.volume_db = AudioUtil.MINIGAME_VOLUME_DB
 	if message_timer > 0.0:
 		message_timer = maxf(0.0, message_timer - delta)
 
@@ -317,6 +427,8 @@ func _process(delta: float) -> void:
 
 	if _is_driving():
 		taxi.speed_limit = GEAR_TOP_SPEEDS[clampi(gear, 1, GEAR_TOP_SPEEDS.size() - 1)]
+		if gear <= 1 and is_full_stop():
+			taxi.speed_limit = minf(taxi.speed_limit, STOP_APPROACH_SPEED)
 		# Evita que el taxi vuelva a acelerar demasiado antes de reducir.
 		if downshift_pending or (shift_active and shift_direction < 0 and shift_target_gear > 0 and not is_full_stop()):
 			taxi.speed_limit = minf(taxi.speed_limit, DOWNSHIFT_SPEEDS[gear])
@@ -324,7 +436,9 @@ func _process(delta: float) -> void:
 		taxi.route_speed_limited = false
 		_drive(delta * focus_scale, delta)
 		if _is_driving():
-			rpm = minf(IDLE_RPM + speed * RATIOS[gear], MAX_RPM)
+			_check_scenario_distance()
+		if _is_driving():
+			rpm = _rpm_for(gear, speed)
 			_update_downshift_request(previous_speed)
 			if shift_active:
 				_tick_minigame(delta)
@@ -364,8 +478,7 @@ func _process(delta: float) -> void:
 	else:
 		camera.position.x = lerpf(camera.position.x, -0.34, minf(1.0, delta * 6.0))
 		camera.rotation_degrees.z = lerpf(camera.rotation_degrees.z, 0.0, minf(1.0, delta * 6.0))
-		if phase != "MENU":
-			rpm = IDLE_RPM
+		rpm = IDLE_RPM
 
 	var yaw_target: float = deg_to_rad(-48.0) if phase == "EXITING" else 0.0
 	camera.rotation.y = lerp_angle(camera.rotation.y, yaw_target, minf(1.0, delta * 2.5))
@@ -514,16 +627,23 @@ func _check_stall(delta: float) -> void:
 		if stall_clock >= STALL_GRACE:
 			_fail(true, "CALADO: RPM DEMASIADO BAJAS", "NO REDUJISTE A TIEMPO")
 
+func _check_scenario_distance() -> void:
+	if scenario_state != ScenarioState.APPROACH or gear <= 1 or not is_instance_valid(taxi):
+		return
+	var offset: Vector3 = scenario_stop - taxi.position
+	offset.y = 0.0
+	if offset.length() <= SCENARIO_SAFE_DISTANCE:
+		_scenario_fail()
+
 func _check_stop_deadline(delta: float) -> void:
 	if shift_active or speed > 0.25:
 		return
-	if scenario_state == ScenarioState.APPROACH or (arrival_stop_pending and gear > 1):
+	# Solo la parada final del viaje espera a que el jugador reduzca.
+	# En los escenarios la reduccion se exige antes de la distancia segura.
+	if arrival_stop_pending and gear > 1:
 		stop_clock += delta
 		if stop_clock >= STOP_GRACE:
-			if scenario_state == ScenarioState.APPROACH:
-				_scenario_fail()
-			else:
-				_fail(true, "CALADO: NO REDUJISTE EN LA PARADA", "PULSA Q A TIEMPO")
+			_fail(true, "CALADO: NO REDUJISTE EN LA PARADA", "PULSA Q A TIEMPO")
 
 func _begin_minigame(forced: bool, direction: int = 1, target: int = 0) -> void:
 	shift_active = true
@@ -668,27 +788,31 @@ func _shift_success() -> void:
 	if shift_forced:
 		shift_forced = false
 		gear = 1
-		rpm = IDLE_RPM
+		speed = minf(speed, STOP_APPROACH_SPEED)
+		rpm = _rpm_for(1, speed)
 		late_clock = 0.0
 		_clear_downshift_request()
 		stop_clock = 0.0
 		score += 20
+		_sound(SFX_SHIFT_DOWN, SHIFT_VOLUME_DB)
 		_resolve_scenario()
 		return
 	# Si la velocidad ha aumentado durante la prueba, no permitimos una
 	# reduccion que fuerce el motor por encima del limite de seguridad.
 	var target_gear: int = shift_target_gear
-	var target_rpm: float = IDLE_RPM + speed * RATIOS[target_gear]
+	if shift_direction < 0 and target_gear == 1 and is_full_stop():
+		speed = minf(speed, STOP_APPROACH_SPEED)
+	var target_rpm: float = _rpm_for(target_gear, speed)
 	if shift_direction < 0 and not arrival_stop_pending and target_rpm >= DAMAGE_RPM:
 		_fail(false, "MOTOR ROTO: REDUCCIÓN A DEMASIADA VELOCIDAD", "REDUCCIÓN PELIGROSA")
 		return
 	gear = target_gear
-	rpm = minf(target_rpm, MAX_RPM)
+	rpm = target_rpm
 	late_clock = 0.0
 	_clear_downshift_request()
 	stop_clock = 0.0
 	score += 15
-	_sound(SFX_SUCCESS)
+	_sound(SFX_SHIFT_DOWN if shift_direction < 0 else SFX_SHIFT_UP, SHIFT_VOLUME_DB)
 	var action: String = "REDUCCIÓN PERFECTA" if shift_direction < 0 else "CAMBIO PERFECTO"
 	_notify("%s  |  MARCHA %d" % [action, gear], 2.0)
 
@@ -726,8 +850,14 @@ func _fail(early: bool, custom_cause: String = "", custom_title: String = "") ->
 # ESCENARIOS
 
 func _scenario_due() -> bool:
-	return (scenario_path_index >= 0 and is_instance_valid(scenario)
-		and path_index >= scenario_path_index - SCENARIO_TRIGGER_CELLS)
+	if scenario_path_index < 0 or not is_instance_valid(scenario) or not is_instance_valid(taxi):
+		return false
+	# Solo cuando el taxi ya va por el tramo previo al escenario.
+	if path_index < scenario_path_index - 1:
+		return false
+	var offset: Vector3 = scenario_stop - taxi.position
+	offset.y = 0.0
+	return offset.length() <= SCENARIO_TRIGGER_DISTANCE
 
 func _start_scenario() -> void:
 	scenario_state = ScenarioState.APPROACH
@@ -735,11 +865,13 @@ func _start_scenario() -> void:
 	_clear_downshift_request()
 	_sound(SFX_PASSENGER)
 	if shift_active and shift_direction < 0:
-		# Aprovecha el minijuego que ya se inició con Q.
+		# Aprovecha el minijuego de reduccion que ya estaba en marcha.
 		shift_forced = true
 		shift_target_gear = 1
 	else:
-		_notify("¡%s! PULSA Q PARA REDUCIR A PRIMERA" % scenario_label, 2.4)
+		# Minijuego forzado: hay que completar la reduccion antes de la
+		# distancia segura; el taxi no se detiene a esperar la marcha.
+		_begin_minigame(true, -1, 1)
 
 ## Frena el taxi en la linea del escenario y espera a que se despeje.
 ## `delta` es el tiempo de conduccion (ralentizado en minijuegos); `real_delta`
@@ -783,7 +915,6 @@ func _resolve_scenario() -> void:
 	scenario_state = ScenarioState.WAITING
 	scenario_timer = scenario_wait
 	scenario_started = false
-	_sound(SFX_SUCCESS)
 	_notify("¡ALTO CORRECTO! %s" % scenario_hint, 2.4)
 
 ## Termina el escenario y devuelve el control de la conduccion.
@@ -1071,6 +1202,8 @@ func _restart() -> void:
 	scenario_started = false
 	shift_forced = false
 	city.build_city(rng.randi_range(1, 2000000000))
+	if weather != null:
+		weather.apply_random(true)
 	current_grid = Vector2i.ZERO
 	taxi.reset_vehicle()
 	taxi.set_shift_state(false)
