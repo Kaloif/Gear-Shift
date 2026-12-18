@@ -38,11 +38,11 @@ const SILENT_DB: float = -60.0
 const MUSIC_VOLUME_DB: float = -34.0
 
 # Cada marcha tiene un tope de velocidad; el RPM depende solo de velocidad y marcha.
-# Saltos amplios (~0.58) para que al subir de marcha el RPM caiga claramente por
-# debajo de la zona verde (GOOD_SHIFT_RPM), incluso si se cambia tarde. La 4a y
-# la 5a son largas; la 5a cruza el tope de velocidad por debajo de la zona verde.
-const RATIOS: Array[float] = [0.0, 720.0, 420.0, 245.0, 150.0, 100.0]
-const GEAR_TOP_SPEEDS: Array[float] = [0.0, 7.9, 13.5, TaxiCar.SPEED_CAP, TaxiCar.SPEED_CAP, TaxiCar.SPEED_CAP]
+# En marchas 1a-4a el tope de velocidad supera DAMAGE_RPM para que mantener una
+# marcha demasiado tiempo rompa el motor; la 5a cruza SPEED_CAP por debajo de la
+# zona verde. Al subir o bajar de marcha el RPM cae en rango seguro.
+const RATIOS: Array[float] = [0.0, 720.0, 460.0, 320.0, 255.0, 145.0]
+const GEAR_TOP_SPEEDS: Array[float] = [0.0, 8.9, 13.9, 20.0, TaxiCar.SPEED_CAP, TaxiCar.SPEED_CAP]
 const IDLE_RPM: float = 850.0
 const MAX_RPM: float = 7200.0
 const MIN_SHIFT_RPM: float = 3500.0
@@ -62,7 +62,7 @@ const CORNER_APPROACH_DISTANCE: float = 22.0
 const SCENARIO_APPROACH_DISTANCE: float = 34.0
 # Velocidad mínima de cada marcha al frenar (m/s), equivalente a 2600 RPM en
 # cada marcha. Al reducir, la marcha inferior queda por debajo de GOOD_SHIFT_RPM.
-const DOWNSHIFT_SPEEDS: Array[float] = [0.0, 0.0, 4.2, 7.1, 11.7, 17.5]
+const DOWNSHIFT_SPEEDS: Array[float] = [0.0, 0.0, 3.8, 5.5, 6.9, 12.1]
 const DOWNSHIFT_GRACE: float = 2.5
 const STOP_GRACE: float = 2.5
 const ARRIVAL_BRAKE_MARGIN: float = 3.0
@@ -467,10 +467,9 @@ func _process(delta: float) -> void:
 		if shift_active:
 			_tick_minigame(delta)
 		if _is_driving():
-			if (not is_full_stop() and not shift_active
-					and gear < 5 and rpm >= DAMAGE_RPM):
+			if not is_full_stop() and not shift_active and rpm >= DAMAGE_RPM:
 				late_clock += delta
-				if late_clock > 0.42:
+				if rpm >= MAX_RPM or late_clock > 0.42:
 					_fail(false)
 			else:
 				late_clock = 0.0
@@ -692,7 +691,7 @@ func _check_stall(delta: float) -> void:
 		stall_clock = 0.0
 	else:
 		stall_clock += delta
-		if stall_clock >= STALL_GRACE:
+		if rpm <= IDLE_RPM + 1.0 or stall_clock >= STALL_GRACE:
 			_fail(true, "CALADO: RPM DEMASIADO BAJAS", "NO REDUJISTE A TIEMPO")
 
 func _check_scenario_distance() -> void:
