@@ -1,0 +1,120 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="Mat_Grass"]
+albedo_color = Color(0.28, 0.52, 0.3, 1)
+roughness = 0.96
+shading_mode = 2
+texture_filter = 0
+
+[sub_resource type="StandardMaterial3D" id="Mat_Stone"]
+albedo_color = Color(0.62, 0.64, 0.6, 1)
+roughness = 0.94
+shading_mode = 2
+texture_filter = 0
+
+[sub_resource type="StandardMaterial3D" id="Mat_Water"]
+albedo_color = Color(0.32, 0.66, 0.76, 1)
+roughness = 0.4
+shading_mode = 2
+texture_filter = 0
+
+[sub_resource type="StandardMaterial3D" id="Mat_Wood"]
+albedo_color = Color(0.54, 0.36, 0.22, 1)
+roughness = 0.94
+shading_mode = 2
+texture_filter = 0
+
+[sub_resource type="BoxMesh" id="Mesh_Curb"]
+size = Vector3(14.8, 0.28, 14.8)
+
+[sub_resource type="BoxMesh" id="Mesh_Grass"]
+size = Vector3(14.0, 0.3, 14.0)
+
+[sub_resource type="BoxMesh" id="Mesh_PathX"]
+size = Vector3(14.6, 0.32, 2.2)
+
+[sub_resource type="BoxMesh" id="Mesh_PathZ"]
+size = Vector3(2.2, 0.32, 14.6)
+
+[sub_resource type="CylinderMesh" id="Mesh_Basin"]
+top_radius = 2.0
+bottom_radius = 2.1
+height = 0.65
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Mesh_Water"]
+top_radius = 1.7
+bottom_radius = 1.7
+height = 0.56
+radial_segments = 8
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Mesh_Pillar"]
+top_radius = 0.35
+bottom_radius = 0.55
+height = 1.7
+radial_segments = 8
+rings = 1
+
+[sub_resource type="BoxMesh" id="Mesh_Bench"]
+size = Vector3(1.8, 0.48, 0.62)
+
+[node name="ParkPlaza" type="Node3D"]
+
+[node name="Curb" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.14, 0)
+mesh = SubResource("Mesh_Curb")
+material_override = SubResource("Mat_Stone")
+
+[node name="Grass" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.16, 0)
+mesh = SubResource("Mesh_Grass")
+material_override = SubResource("Mat_Grass")
+
+[node name="PathX" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.17, 0)
+mesh = SubResource("Mesh_PathX")
+material_override = SubResource("Mat_Stone")
+
+[node name="PathZ" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.17, 0)
+mesh = SubResource("Mesh_PathZ")
+material_override = SubResource("Mat_Stone")
+
+[node name="FountainBasin" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.45, 0)
+mesh = SubResource("Mesh_Basin")
+material_override = SubResource("Mat_Stone")
+
+[node name="FountainWater" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.52, 0)
+mesh = SubResource("Mesh_Water")
+material_override = SubResource("Mat_Water")
+
+[node name="FountainPillar" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.25, 0)
+mesh = SubResource("Mesh_Pillar")
+material_override = SubResource("Mat_Stone")
+
+[node name="BenchN" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.48, -3.4)
+mesh = SubResource("Mesh_Bench")
+material_override = SubResource("Mat_Wood")
+
+[node name="BenchS" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.48, 3.4)
+mesh = SubResource("Mesh_Bench")
+material_override = SubResource("Mat_Wood")
+
+[node name="BenchE" type="MeshInstance3D" parent="."]
+position = Vector3(3.4, 0.48, 0)
+rotation_degrees = Vector3(0, 90, 0)
+mesh = SubResource("Mesh_Bench")
+material_override = SubResource("Mat_Wood")
+
+[node name="BenchW" type="MeshInstance3D" parent="."]
+position = Vector3(-3.4, 0.48, 0)
+rotation_degrees = Vector3(0, 90, 0)
+mesh = SubResource("Mesh_Bench")
+material_override = SubResource("Mat_Wood")

@@ -1,0 +1,162 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="Mat_Wall"]
+albedo_color = Color(0.82, 0.74, 0.58, 1)
+roughness = 0.94
+shading_mode = 2
+texture_filter = 0
+
+[sub_resource type="StandardMaterial3D" id="Mat_Trim"]
+albedo_color = Color(0.32, 0.29, 0.27, 1)
+roughness = 0.92
+shading_mode = 2
+texture_filter = 0
+
+[sub_resource type="StandardMaterial3D" id="Mat_AwningRed"]
+albedo_color = Color(0.76, 0.24, 0.22, 1)
+roughness = 0.92
+shading_mode = 2
+texture_filter = 0
+
+[sub_resource type="StandardMaterial3D" id="Mat_AwningCream"]
+albedo_color = Color(0.93, 0.89, 0.78, 1)
+roughness = 0.92
+shading_mode = 2
+texture_filter = 0
+
+[sub_resource type="StandardMaterial3D" id="Mat_Glow"]
+albedo_color = Color(0.98, 0.88, 0.58, 1)
+roughness = 0.9
+shading_mode = 0
+texture_filter = 0
+
+[sub_resource type="StandardMaterial3D" id="Mat_DarkWin"]
+albedo_color = Color(0.16, 0.25, 0.3, 1)
+roughness = 0.9
+shading_mode = 2
+texture_filter = 0
+
+[sub_resource type="StandardMaterial3D" id="Mat_Sign"]
+albedo_color = Color(0.24, 0.62, 0.52, 1)
+roughness = 0.9
+shading_mode = 0
+texture_filter = 0
+
+[sub_resource type="BoxMesh" id="Mesh_Body"]
+size = Vector3(6.8, 6.4, 6.4)
+
+[sub_resource type="BoxMesh" id="Mesh_Cornice"]
+size = Vector3(7.1, 0.35, 6.7)
+
+[sub_resource type="BoxMesh" id="Mesh_StoreWin"]
+size = Vector3(2.2, 1.8, 0.14)
+
+[sub_resource type="BoxMesh" id="Mesh_Door"]
+size = Vector3(1.1, 2.2, 0.16)
+
+[sub_resource type="BoxMesh" id="Mesh_AwningStripe"]
+size = Vector3(1.1, 0.22, 1.35)
+
+[sub_resource type="BoxMesh" id="Mesh_UpperWin"]
+size = Vector3(1.15, 1.35, 0.12)
+
+[sub_resource type="BoxMesh" id="Mesh_SignFrame"]
+size = Vector3(4.2, 1.0, 0.24)
+
+[sub_resource type="BoxMesh" id="Mesh_SignFace"]
+size = Vector3(3.9, 0.72, 0.06)
+
+[sub_resource type="BoxShape3D" id="Shape_Main"]
+size = Vector3(6.8, 6.6, 6.4)
+
+[node name="CornerShop" type="StaticBody3D"]
+
+[node name="Body" type="MeshInstance3D" parent="."]
+position = Vector3(0, 3.2, 0)
+mesh = SubResource("Mesh_Body")
+material_override = SubResource("Mat_Wall")
+
+[node name="Cornice" type="MeshInstance3D" parent="."]
+position = Vector3(0, 6.5, 0)
+mesh = SubResource("Mesh_Cornice")
+material_override = SubResource("Mat_Trim")
+
+[node name="StoreWindowL" type="MeshInstance3D" parent="."]
+position = Vector3(-1.95, 1.3, 3.2)
+mesh = SubResource("Mesh_StoreWin")
+material_override = SubResource("Mat_Glow")
+
+[node name="StoreWindowR" type="MeshInstance3D" parent="."]
+position = Vector3(1.95, 1.3, 3.2)
+mesh = SubResource("Mesh_StoreWin")
+material_override = SubResource("Mat_Glow")
+
+[node name="Door" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.1, 3.21)
+mesh = SubResource("Mesh_Door")
+material_override = SubResource("Mat_Trim")
+
+[node name="Awning0" type="MeshInstance3D" parent="."]
+position = Vector3(-2.75, 2.55, 3.7)
+rotation_degrees = Vector3(18, 0, 0)
+mesh = SubResource("Mesh_AwningStripe")
+material_override = SubResource("Mat_AwningRed")
+
+[node name="Awning1" type="MeshInstance3D" parent="."]
+position = Vector3(-1.65, 2.55, 3.7)
+rotation_degrees = Vector3(18, 0, 0)
+mesh = SubResource("Mesh_AwningStripe")
+material_override = SubResource("Mat_AwningCream")
+
+[node name="Awning2" type="MeshInstance3D" parent="."]
+position = Vector3(-0.55, 2.55, 3.7)
+rotation_degrees = Vector3(18, 0, 0)
+mesh = SubResource("Mesh_AwningStripe")
+material_override = SubResource("Mat_AwningRed")
+
+[node name="Awning3" type="MeshInstance3D" parent="."]
+position = Vector3(0.55, 2.55, 3.7)
+rotation_degrees = Vector3(18, 0, 0)
+mesh = SubResource("Mesh_AwningStripe")
+material_override = SubResource("Mat_AwningCream")
+
+[node name="Awning4" type="MeshInstance3D" parent="."]
+position = Vector3(1.65, 2.55, 3.7)
+rotation_degrees = Vector3(18, 0, 0)
+mesh = SubResource("Mesh_AwningStripe")
+material_override = SubResource("Mat_AwningRed")
+
+[node name="Awning5" type="MeshInstance3D" parent="."]
+position = Vector3(2.75, 2.55, 3.7)
+rotation_degrees = Vector3(18, 0, 0)
+mesh = SubResource("Mesh_AwningStripe")
+material_override = SubResource("Mat_AwningCream")
+
+[node name="UpperWin0" type="MeshInstance3D" parent="."]
+position = Vector3(-2.0, 4.7, 3.2)
+mesh = SubResource("Mesh_UpperWin")
+material_override = SubResource("Mat_DarkWin")
+
+[node name="UpperWin1" type="MeshInstance3D" parent="."]
+position = Vector3(0, 4.7, 3.2)
+mesh = SubResource("Mesh_UpperWin")
+material_override = SubResource("Mat_Glow")
+
+[node name="UpperWin2" type="MeshInstance3D" parent="."]
+position = Vector3(2.0, 4.7, 3.2)
+mesh = SubResource("Mesh_UpperWin")
+material_override = SubResource("Mat_DarkWin")
+
+[node name="RoofSignFrame" type="MeshInstance3D" parent="."]
+position = Vector3(0, 7.15, 2.95)
+mesh = SubResource("Mesh_SignFrame")
+material_override = SubResource("Mat_Trim")
+
+[node name="RoofSignFace" type="MeshInstance3D" parent="."]
+position = Vector3(0, 7.15, 3.09)
+mesh = SubResource("Mesh_SignFace")
+material_override = SubResource("Mat_Sign")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+position = Vector3(0, 3.3, 0)
+shape = SubResource("Shape_Main")

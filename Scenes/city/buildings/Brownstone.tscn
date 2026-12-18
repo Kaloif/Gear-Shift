@@ -1,0 +1,176 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="Mat_Brick"]
+albedo_color = Color(0.62, 0.34, 0.25, 1)
+roughness = 0.94
+shading_mode = 2
+texture_filter = 0
+
+[sub_resource type="StandardMaterial3D" id="Mat_Stone"]
+albedo_color = Color(0.49, 0.45, 0.4, 1)
+roughness = 0.94
+shading_mode = 2
+texture_filter = 0
+
+[sub_resource type="StandardMaterial3D" id="Mat_DarkWin"]
+albedo_color = Color(0.15, 0.22, 0.27, 1)
+roughness = 0.9
+shading_mode = 2
+texture_filter = 0
+
+[sub_resource type="StandardMaterial3D" id="Mat_WarmWin"]
+albedo_color = Color(0.95, 0.82, 0.5, 1)
+roughness = 0.9
+shading_mode = 0
+texture_filter = 0
+
+[sub_resource type="StandardMaterial3D" id="Mat_Wood"]
+albedo_color = Color(0.45, 0.32, 0.22, 1)
+roughness = 0.94
+shading_mode = 2
+texture_filter = 0
+
+[sub_resource type="StandardMaterial3D" id="Mat_Iron"]
+albedo_color = Color(0.2, 0.24, 0.27, 1)
+roughness = 0.9
+shading_mode = 2
+texture_filter = 0
+
+[sub_resource type="BoxMesh" id="Mesh_Base"]
+size = Vector3(7.1, 2.2, 6.6)
+
+[sub_resource type="BoxMesh" id="Mesh_Upper"]
+size = Vector3(6.9, 8.4, 6.4)
+
+[sub_resource type="BoxMesh" id="Mesh_Cornice"]
+size = Vector3(7.3, 0.45, 6.8)
+
+[sub_resource type="BoxMesh" id="Mesh_Stoop"]
+size = Vector3(2.2, 0.7, 1.1)
+
+[sub_resource type="BoxMesh" id="Mesh_Win"]
+size = Vector3(1.05, 1.45, 0.12)
+
+[sub_resource type="CylinderMesh" id="Mesh_Tank"]
+top_radius = 0.95
+bottom_radius = 0.95
+height = 1.9
+radial_segments = 10
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Mesh_TankRoof"]
+top_radius = 0.05
+bottom_radius = 1.05
+height = 0.75
+radial_segments = 10
+rings = 1
+
+[sub_resource type="BoxMesh" id="Mesh_Leg"]
+size = Vector3(0.14, 1.2, 0.14)
+
+[sub_resource type="BoxShape3D" id="Shape_Main"]
+size = Vector3(7.1, 10.8, 6.6)
+
+[node name="Brownstone" type="StaticBody3D"]
+
+[node name="Base" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.1, 0)
+mesh = SubResource("Mesh_Base")
+material_override = SubResource("Mat_Stone")
+
+[node name="Upper" type="MeshInstance3D" parent="."]
+position = Vector3(0, 6.4, 0)
+mesh = SubResource("Mesh_Upper")
+material_override = SubResource("Mat_Brick")
+
+[node name="Cornice" type="MeshInstance3D" parent="."]
+position = Vector3(0, 10.75, 0)
+mesh = SubResource("Mesh_Cornice")
+material_override = SubResource("Mat_Stone")
+
+[node name="Stoop" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.35, 3.65)
+mesh = SubResource("Mesh_Stoop")
+material_override = SubResource("Mat_Stone")
+
+[node name="WinF1L" type="MeshInstance3D" parent="."]
+position = Vector3(-2.0, 3.7, 3.2)
+mesh = SubResource("Mesh_Win")
+material_override = SubResource("Mat_WarmWin")
+
+[node name="WinF1C" type="MeshInstance3D" parent="."]
+position = Vector3(0, 3.7, 3.2)
+mesh = SubResource("Mesh_Win")
+material_override = SubResource("Mat_DarkWin")
+
+[node name="WinF1R" type="MeshInstance3D" parent="."]
+position = Vector3(2.0, 3.7, 3.2)
+mesh = SubResource("Mesh_Win")
+material_override = SubResource("Mat_DarkWin")
+
+[node name="WinF2L" type="MeshInstance3D" parent="."]
+position = Vector3(-2.0, 6.2, 3.2)
+mesh = SubResource("Mesh_Win")
+material_override = SubResource("Mat_DarkWin")
+
+[node name="WinF2C" type="MeshInstance3D" parent="."]
+position = Vector3(0, 6.2, 3.2)
+mesh = SubResource("Mesh_Win")
+material_override = SubResource("Mat_WarmWin")
+
+[node name="WinF2R" type="MeshInstance3D" parent="."]
+position = Vector3(2.0, 6.2, 3.2)
+mesh = SubResource("Mesh_Win")
+material_override = SubResource("Mat_DarkWin")
+
+[node name="WinF3L" type="MeshInstance3D" parent="."]
+position = Vector3(-2.0, 8.7, 3.2)
+mesh = SubResource("Mesh_Win")
+material_override = SubResource("Mat_DarkWin")
+
+[node name="WinF3C" type="MeshInstance3D" parent="."]
+position = Vector3(0, 8.7, 3.2)
+mesh = SubResource("Mesh_Win")
+material_override = SubResource("Mat_DarkWin")
+
+[node name="WinF3R" type="MeshInstance3D" parent="."]
+position = Vector3(2.0, 8.7, 3.2)
+mesh = SubResource("Mesh_Win")
+material_override = SubResource("Mat_WarmWin")
+
+[node name="WaterTower" type="Node3D" parent="."]
+position = Vector3(-1.5, 11.0, -0.8)
+
+[node name="Leg0" type="MeshInstance3D" parent="WaterTower"]
+position = Vector3(-0.55, 0.6, -0.55)
+mesh = SubResource("Mesh_Leg")
+material_override = SubResource("Mat_Iron")
+
+[node name="Leg1" type="MeshInstance3D" parent="WaterTower"]
+position = Vector3(0.55, 0.6, -0.55)
+mesh = SubResource("Mesh_Leg")
+material_override = SubResource("Mat_Iron")
+
+[node name="Leg2" type="MeshInstance3D" parent="WaterTower"]
+position = Vector3(-0.55, 0.6, 0.55)
+mesh = SubResource("Mesh_Leg")
+material_override = SubResource("Mat_Iron")
+
+[node name="Leg3" type="MeshInstance3D" parent="WaterTower"]
+position = Vector3(0.55, 0.6, 0.55)
+mesh = SubResource("Mesh_Leg")
+material_override = SubResource("Mat_Iron")
+
+[node name="Barrel" type="MeshInstance3D" parent="WaterTower"]
+position = Vector3(0, 2.1, 0)
+mesh = SubResource("Mesh_Tank")
+material_override = SubResource("Mat_Wood")
+
+[node name="Roof" type="MeshInstance3D" parent="WaterTower"]
+position = Vector3(0, 3.4, 0)
+mesh = SubResource("Mesh_TankRoof")
+material_override = SubResource("Mat_Iron")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+position = Vector3(0, 5.4, 0)
+shape = SubResource("Shape_Main")
