@@ -186,6 +186,10 @@ func set_paused(paused: bool) -> void:
 		return
 	_paused = paused
 	_apply_audio_pause()
+	var scale_val: float = 0.0 if _paused else 1.0
+	for emitter: CPUParticles3D in [_rain, _storm_rain, _snow]:
+		if emitter != null:
+			emitter.speed_scale = scale_val
 
 
 ## Baja mucho el volumen de lluvia y tormenta mientras dura un minijuego,
@@ -215,6 +219,9 @@ func _process(delta: float) -> void:
 		return
 	if _camera != null and is_instance_valid(_camera):
 		global_position = _camera.global_position + EMITTER_OFFSET
+
+	if _paused:
+		return
 
 	if _transitioning:
 		_transition_clock = minf(_transition_clock + delta, TRANSITION_TIME)

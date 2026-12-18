@@ -53,8 +53,9 @@ func generate_blocks(map_seed: int) -> void:
 
 func generate_roads() -> void:
 
-	# Carreteras verticales.
-	for x: int in range(BLOCKS_PER_SIDE + 1):
+	# Carreteras verticales (cada sector es dueño de sus bordes 0..BLOCKS_PER_SIDE-1
+	# para evitar duplicados con los sectores vecinos).
+	for x: int in range(BLOCKS_PER_SIDE):
 		for z: int in range(BLOCKS_PER_SIDE):
 
 			var road: Node3D = road_scene.instantiate() as Node3D
@@ -66,16 +67,16 @@ func generate_roads() -> void:
 				z * GRID_SIZE + GRID_SIZE / 2.0
 			)
 
-	# Carreteras horizontales.
+	# Carreteras horizontales: desplazadas 4 mm en Y para evitar z-fighting en cruces.
 	for x: int in range(BLOCKS_PER_SIDE):
-		for z: int in range(BLOCKS_PER_SIDE + 1):
+		for z: int in range(BLOCKS_PER_SIDE):
 
 			var road: Node3D = road_scene.instantiate() as Node3D
 			roads_root.add_child(road)
 
 			road.position = Vector3(
 				x * GRID_SIZE + GRID_SIZE / 2.0,
-				0.0,
+				-0.004,
 				z * GRID_SIZE
 			)
 

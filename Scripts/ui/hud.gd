@@ -411,7 +411,7 @@ func _scenario_banner() -> void:
 	var waiting: bool = game.scenario_state == ShiftTaxiGame.ScenarioState.WAITING
 	var accent: Color = RED if waiting else GOLD
 	panel(Vector2(296.0, 280.0), Vector2(336.0, 72.0), BG, EDGE, accent)
-	_draw_scenario_icon(game.scenario_kind, waiting, Vector2(306.0, 298.0))
+	_draw_scenario_icon(game.scenario_kind, Vector2(306.0, 298.0))
 	text("ALTO: " + game.scenario_label, Vector2(350.0, 302.0), 16, GOLD, true)
 	if waiting:
 		text(game.scenario_hint, Vector2(350.0, 318.0), 8, MINT)
@@ -424,9 +424,9 @@ func _scenario_banner() -> void:
 		keycap("Q", Vector2(350.0, 310.0), 8, GOLD, PAPER)
 		text("REDUCE A 1ª" if game.gear > 1 else "CONFIRMA EL ALTO", Vector2(375.0, 318.0), 8, PAPER)
 		_progress(Rect2(350.0, 326.0, 270.0, 10.0),
-			1.0 - game.stop_clock / ShiftTaxiGame.STOP_GRACE, accent)
+			game.get_scenario_approach_fraction(), accent)
 
-func _draw_scenario_icon(kind: RoadScenario.Kind, waiting: bool, top_left: Vector2) -> void:
+func _draw_scenario_icon(kind: RoadScenario.Kind, top_left: Vector2) -> void:
 	draw_rect(Rect2(top_left, Vector2(36.0, 36.0)), BG_DEEP)
 	draw_rect(Rect2(top_left, Vector2(36.0, 1.0)), EDGE)
 	draw_rect(Rect2(top_left, Vector2(1.0, 36.0)), EDGE)
@@ -437,11 +437,9 @@ func _draw_scenario_icon(kind: RoadScenario.Kind, waiting: bool, top_left: Vecto
 		RoadScenario.Kind.RED_LIGHT:
 			draw_rect(Rect2(origin + Vector2(3.0, 0.0), Vector2(14.0, 28.0)), DARK)
 			draw_rect(Rect2(origin + Vector2(3.0, 0.0), Vector2(14.0, 1.0)), EDGE)
-			draw_rect(Rect2(origin + Vector2(5.0, 3.0), Vector2(10.0, 7.0)),
-				RED if waiting else Color("#5a2a2c"))
+			draw_rect(Rect2(origin + Vector2(5.0, 3.0), Vector2(10.0, 7.0)), RED)
 			draw_rect(Rect2(origin + Vector2(5.0, 12.0), Vector2(10.0, 4.0)), Color("#5a4722"))
-			draw_rect(Rect2(origin + Vector2(5.0, 18.0), Vector2(10.0, 7.0)),
-				Color("#1f3b2b") if waiting else MINT)
+			draw_rect(Rect2(origin + Vector2(5.0, 18.0), Vector2(10.0, 7.0)), Color("#1f3b2b"))
 			draw_rect(Rect2(origin + Vector2(9.0, 28.0), Vector2(2.0, 2.0)), DARK)
 		RoadScenario.Kind.STOP_SIGN:
 			var cx: float = origin.x + 10.0

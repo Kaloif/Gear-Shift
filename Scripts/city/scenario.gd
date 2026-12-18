@@ -9,10 +9,13 @@ enum Kind {
 	PEDESTRIAN
 }
 
-const POLE_OFFSET: Vector3 = Vector3(5.0, 0.0, -5.5)
+const TRAFFIC_LIGHT_OFFSET: Vector3 = Vector3(5.5, 0.0, -5.5)
+const STOP_SIGN_OFFSET: Vector3 = Vector3(5.5, 0.0, 7.6)
 const POLE_HEIGHT: float = 2.9
-const ZEBRA_LENGTH: float = 2.6
-const PEDESTRIAN_WALK_START: float = 4.9
+const STOP_LINE_Z: float = 7.8
+const ZEBRA_Z: float = 6.1
+const ZEBRA_LENGTH: float = 2.2
+const PEDESTRIAN_WALK_START: float = 5.4
 const PEDESTRIAN_WALK_TIME: float = 2.6
 
 var kind: Kind = Kind.RED_LIGHT
@@ -59,8 +62,8 @@ func start_crossing() -> void:
 		-PEDESTRIAN_WALK_START, PEDESTRIAN_WALK_TIME)
 	var bob: Tween = create_tween()
 	bob.set_loops(9)
-	bob.tween_property(walker, "position:y", 0.12, 0.15)
-	bob.tween_property(walker, "position:y", 0.0, 0.15)
+	bob.tween_property(walker, "position:y", 0.17, 0.15)
+	bob.tween_property(walker, "position:y", 0.05, 0.15)
 	walk.finished.connect(_stop_walk.bind(bob))
 
 
@@ -68,46 +71,46 @@ func _stop_walk(bob: Tween) -> void:
 	if bob.is_valid():
 		bob.kill()
 	if walker != null:
-		walker.position.y = 0.0
+		walker.position.y = 0.05
 
 
 func _build_stop_line() -> void:
 	var paint: StandardMaterial3D = _flat(Color("#e6ece4"))
-	_box(self, Vector3(0, 0.065, 1.78), Vector3(8.4, 0.02, 0.4), paint)
+	_box(self, Vector3(0, 0.065, STOP_LINE_Z), Vector3(8.4, 0.02, 0.4), paint)
 
 
 func _build_traffic_light() -> void:
-	_box(self, POLE_OFFSET + Vector3(0, POLE_HEIGHT * 0.5, 0),
+	_box(self, TRAFFIC_LIGHT_OFFSET + Vector3(0, POLE_HEIGHT * 0.5, 0),
 		Vector3(0.16, POLE_HEIGHT, 0.16), _flat(Color("#2f3d45")))
-	_box(self, POLE_OFFSET + Vector3(0, POLE_HEIGHT, 0),
+	_box(self, TRAFFIC_LIGHT_OFFSET + Vector3(0, POLE_HEIGHT, 0),
 		Vector3(0.66, 1.5, 0.36), _flat(Color("#1d2a31")))
 	red_on = _flat(Color("#ff5150"), 2.2)
 	red_off = _flat(Color("#57262a"))
 	green_on = _flat(Color("#5cf08c"), 2.2)
 	green_off = _flat(Color("#1f3b2b"))
-	red_lens = _box(self, POLE_OFFSET + Vector3(0, POLE_HEIGHT + 0.47, 0.2),
+	red_lens = _box(self, TRAFFIC_LIGHT_OFFSET + Vector3(0, POLE_HEIGHT + 0.47, 0.2),
 		Vector3(0.36, 0.36, 0.06), red_on)
-	_box(self, POLE_OFFSET + Vector3(0, POLE_HEIGHT, 0.2),
+	_box(self, TRAFFIC_LIGHT_OFFSET + Vector3(0, POLE_HEIGHT, 0.2),
 		Vector3(0.36, 0.36, 0.06), _flat(Color("#553d22")))
-	green_lens = _box(self, POLE_OFFSET + Vector3(0, POLE_HEIGHT - 0.47, 0.2),
+	green_lens = _box(self, TRAFFIC_LIGHT_OFFSET + Vector3(0, POLE_HEIGHT - 0.47, 0.2),
 		Vector3(0.36, 0.36, 0.06), green_off)
 
 
 func _build_stop_sign() -> void:
-	_box(self, POLE_OFFSET + Vector3(0, 1.25, 0),
+	_box(self, STOP_SIGN_OFFSET + Vector3(0, 1.25, 0),
 		Vector3(0.13, 2.5, 0.13), _flat(Color("#39474e")))
-	var sign: MeshInstance3D = MeshInstance3D.new()
+	var sign_mesh: MeshInstance3D = MeshInstance3D.new()
 	var disc: CylinderMesh = CylinderMesh.new()
 	disc.top_radius = 0.44
 	disc.bottom_radius = 0.44
 	disc.height = 0.07
 	disc.radial_segments = 8
 	disc.rings = 1
-	sign.mesh = disc
-	sign.position = POLE_OFFSET + Vector3(0, 2.42, 0)
-	sign.rotation_degrees.x = 90.0
-	sign.material_override = _flat(Color("#d24a44"))
-	add_child(sign)
+	sign_mesh.mesh = disc
+	sign_mesh.position = STOP_SIGN_OFFSET + Vector3(0, 2.42, 0)
+	sign_mesh.rotation_degrees.x = 90.0
+	sign_mesh.material_override = _flat(Color("#d24a44"))
+	add_child(sign_mesh)
 	var rim: MeshInstance3D = MeshInstance3D.new()
 	var rim_mesh: CylinderMesh = CylinderMesh.new()
 	rim_mesh.top_radius = 0.49
@@ -116,7 +119,7 @@ func _build_stop_sign() -> void:
 	rim_mesh.radial_segments = 8
 	rim_mesh.rings = 1
 	rim.mesh = rim_mesh
-	rim.position = POLE_OFFSET + Vector3(0, 2.42, -0.02)
+	rim.position = STOP_SIGN_OFFSET + Vector3(0, 2.42, -0.02)
 	rim.rotation_degrees.x = 90.0
 	rim.material_override = _flat(Color("#e9efe8"))
 	add_child(rim)
@@ -125,7 +128,7 @@ func _build_stop_sign() -> void:
 	label.font_size = 30
 	label.pixel_size = 0.006
 	label.modulate = Color("#ffffff")
-	label.position = POLE_OFFSET + Vector3(0, 2.42, 0.06)
+	label.position = STOP_SIGN_OFFSET + Vector3(0, 2.42, 0.06)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	add_child(label)
@@ -135,10 +138,10 @@ func _build_crossing() -> void:
 	var paint: StandardMaterial3D = _flat(Color("#e6ece4"))
 	for index: int in range(6):
 		var x: float = -3.3 + float(index) * 1.32
-		_box(self, Vector3(x, 0.065, 0.0), Vector3(0.6, 0.02, ZEBRA_LENGTH), paint)
+		_box(self, Vector3(x, 0.065, ZEBRA_Z), Vector3(0.6, 0.02, ZEBRA_LENGTH), paint)
 	walker = Node3D.new()
 	walker.name = "Peaton"
-	walker.position = Vector3(PEDESTRIAN_WALK_START, 0.0, 0.0)
+	walker.position = Vector3(PEDESTRIAN_WALK_START, 0.05, ZEBRA_Z)
 	add_child(walker)
 	_build_pedestrian(walker)
 

@@ -4,12 +4,13 @@ class_name TaxiCar
 
 const ACCEL: float = 2.2
 const BRAKE: float = 5.1
+const APPROACH_BRAKE: float = 2.6
 const SPEED_CAP: float = 23.0
 const ARRIVAL_RADIUS: float = 0.24
-const STOP_GAP: float = 3.6
+const STOP_GAP: float = 10.2
 const CORNER_LOOKAHEAD: float = 3.5
-const CORNER_SPEED: float = 6.0
-const STEER_SPEED: float = 6.5
+const CORNER_SPEED: float = 4.2
+const STEER_SPEED: float = 4.5
 const STEER_ALIGN_ANGLE: float = 0.35
 const STEER_GAIN: float = 6.0
 const MAX_TURN_RATE: float = 2.4
@@ -32,7 +33,7 @@ func _ready() -> void:
 
 
 func drive_to(point: Vector3, remaining_distance: float, turning_ahead: bool,
-		delta: float) -> bool:
+		delta: float, corner_distance: float = -1.0) -> bool:
 	var heading: Vector3 = point - global_position
 	heading.y = 0.0
 	var distance: float = heading.length()
@@ -41,10 +42,13 @@ func drive_to(point: Vector3, remaining_distance: float, turning_ahead: bool,
 		return true
 
 	var desired: float = minf(speed_limit, sqrt(2.0 * BRAKE * remaining_distance))
-	if turning_ahead:
-		var to_corner: float = maxf(0.0, distance - CORNER_LOOKAHEAD)
+	var dist_to_turn: float = corner_distance
+	if dist_to_turn < 0.0 and turning_ahead:
+		dist_to_turn = distance
+	if dist_to_turn >= 0.0:
+		var to_corner: float = maxf(0.0, dist_to_turn - CORNER_LOOKAHEAD)
 		desired = minf(desired,
-			sqrt(CORNER_SPEED * CORNER_SPEED + 2.0 * BRAKE * to_corner))
+			sqrt(CORNER_SPEED * CORNER_SPEED + 2.0 * APPROACH_BRAKE * to_corner))
 
 	var direction: Vector3 = heading / distance
 	var desired_yaw: float = atan2(-direction.x, -direction.z)
