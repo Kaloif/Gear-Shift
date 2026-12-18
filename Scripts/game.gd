@@ -38,25 +38,27 @@ const SILENT_DB: float = -60.0
 const MUSIC_VOLUME_DB: float = -34.0
 
 # Cada marcha tiene un tope de velocidad; el RPM depende solo de velocidad y marcha.
-# RATIOS[i] = (DAMAGE_RPM - IDLE_RPM) / GEAR_TOP_SPEEDS[i] en 1a-4a; la 5a es
-# mas larga para que al subir de marcha el RPM caiga de golpe.
-const RATIOS: Array[float] = [0.0, 814.2857, 542.8571, 393.1034, 285.0, 190.0]
-const GEAR_TOP_SPEEDS: Array[float] = [0.0, 7.0, 10.5, 14.5, 20.0, TaxiCar.SPEED_CAP]
+# Saltos amplios (~0.58) para que al subir de marcha el RPM caiga claramente por
+# debajo de la zona verde (GOOD_SHIFT_RPM), incluso si se cambia tarde. La 4a y
+# la 5a son largas; la 5a cruza el tope de velocidad por debajo de la zona verde.
+const RATIOS: Array[float] = [0.0, 720.0, 420.0, 245.0, 150.0, 100.0]
+const GEAR_TOP_SPEEDS: Array[float] = [0.0, 7.9, 13.5, TaxiCar.SPEED_CAP, TaxiCar.SPEED_CAP, TaxiCar.SPEED_CAP]
 const IDLE_RPM: float = 850.0
 const MAX_RPM: float = 7200.0
 const MIN_SHIFT_RPM: float = 3500.0
 const GOOD_SHIFT_RPM: float = 4200.0
 const DAMAGE_RPM: float = 6550.0
-# Reduccion: margen para reaccionar antes de que el motor se cale.
-const MAX_DOWNSHIFT_RPM: float = 3000.0
-const GOOD_DOWNSHIFT_RPM: float = 3000.0
+# Reduccion: margen para reaccionar antes de que el motor se cale. Al reducir a
+# 2600 RPM el RPM de la marcha inferior queda por debajo de GOOD_SHIFT_RPM.
+const MAX_DOWNSHIFT_RPM: float = 2600.0
+const GOOD_DOWNSHIFT_RPM: float = 2600.0
 const STALL_RPM: float = 2300.0
 const STALL_GRACE: float = 1.6
 # Velocidad máxima al acercarse a una parada obligatoria ya en primera.
 const STOP_APPROACH_SPEED: float = 4.5
-# Velocidad mínima de cada marcha al frenar (m/s). Al reducir, el RPM de la
-# marcha inferior queda por debajo de GOOD_SHIFT_RPM (sin aviso de subir).
-const DOWNSHIFT_SPEEDS: Array[float] = [0.0, 0.0, 4.0, 6.0, 8.3, 11.3]
+# Velocidad mínima de cada marcha al frenar (m/s), equivalente a 2600 RPM en
+# cada marcha. Al reducir, la marcha inferior queda por debajo de GOOD_SHIFT_RPM.
+const DOWNSHIFT_SPEEDS: Array[float] = [0.0, 0.0, 4.2, 7.1, 11.7, 17.5]
 const DOWNSHIFT_GRACE: float = 2.5
 const STOP_GRACE: float = 2.5
 const ARRIVAL_BRAKE_MARGIN: float = 3.0
@@ -77,14 +79,13 @@ const SEQUENCE_KEYS: Array[int] = [KEY_A, KEY_S, KEY_D, KEY_F]
 # ESCENARIOS URBANOS: aparecen en la ruta y obligan a reducir a primera.
 enum ScenarioState { NONE, APPROACH, WAITING }
 
-# Distancia (m) a la linea de parada para lanzar el escenario. Se lanza lo
-# bastante cerca para que el taxi no tarde en llegar, pero con margen para
-# completar el minijuego forzado antes de la distancia segura.
-const SCENARIO_TRIGGER_DISTANCE: float = 16.0
-# Si la reduccion no esta completada al llegar a esta distancia, el escenario
-# falla en el acto: no se espera parado a que el jugador cambie de marcha.
-const SCENARIO_SAFE_DISTANCE: float = 6.0
-const SCENARIO_WAITS: Array[float] = [3.0, 1.8, 2.8]
+# Distancia (m) a la linea de parada para lanzar el escenario. Se avisa con
+# margen para que el jugador pulse Q antes de la linea segura.
+const SCENARIO_TRIGGER_DISTANCE: float = 18.0
+# Linea segura: si la reduccion no esta hecha (gear > 1) al llegar aqui, el
+# escenario falla en el acto; el taxi no se detiene a esperar la marcha.
+const SCENARIO_SAFE_DISTANCE: float = 4.0
+const SCENARIO_WAITS: Array[float] = [1.5, 1.5, 1.5]
 const SCENARIO_LABELS: Array[String] = [
 	"SEMÁFORO EN ROJO",
 	"SEÑAL DE ALTO",
@@ -583,13 +584,15 @@ func _start_arrival_stop() -> void:
 		shift_target_gear = 1
 
 func _start_downshift() -> void:
+	if gear <= 1:
+		_notify("YA ESTÁS EN PRIMERA", 1.5)
+		if scenario_state == ScenarioState.APPROACH:
+			_resolve_scenario()
+		return
 	if scenario_state == ScenarioState.APPROACH:
 		_begin_minigame(true, -1, 1)
 		return
 	if scenario_state == ScenarioState.WAITING:
-		return
-	if gear <= 1:
-		_notify("YA ESTÁS EN PRIMERA", 1.5)
 		return
 	if arrival_stop_pending:
 		_begin_minigame(false, -1, 1)
@@ -864,14 +867,16 @@ func _start_scenario() -> void:
 	stop_clock = 0.0
 	_clear_downshift_request()
 	_sound(SFX_PASSENGER)
-	if shift_active and shift_direction < 0:
+	if gear <= 1:
+		# Ya va en primera: no hace falta reducir ni pulsar Q.
+		_resolve_scenario()
+	elif shift_active and shift_direction < 0:
 		# Aprovecha el minijuego de reduccion que ya estaba en marcha.
 		shift_forced = true
 		shift_target_gear = 1
 	else:
-		# Minijuego forzado: hay que completar la reduccion antes de la
-		# distancia segura; el taxi no se detiene a esperar la marcha.
-		_begin_minigame(true, -1, 1)
+		# El jugador debe pulsar Q para iniciar la reduccion forzada.
+		_notify("¡%s! PULSA Q PARA REDUCIR A PRIMERA" % scenario_label, 2.4)
 
 ## Frena el taxi en la linea del escenario y espera a que se despeje.
 ## `delta` es el tiempo de conduccion (ralentizado en minijuegos); `real_delta`

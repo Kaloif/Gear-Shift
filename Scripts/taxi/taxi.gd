@@ -2,7 +2,7 @@ extends Node3D
 class_name TaxiCar
 ## Controlador del prefab Taxi: conduccion automatica, camara y anclajes del pasajero.
 
-const ACCEL: float = 3.5
+const ACCEL: float = 2.2
 const BRAKE: float = 5.1
 const SPEED_CAP: float = 23.0
 const ARRIVAL_RADIUS: float = 0.24

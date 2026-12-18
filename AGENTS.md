@@ -31,11 +31,14 @@ Scenario flow, all in `ShiftTaxiGame`:
    spawns a `RoadScenario` rotated to face the taxi.
 2. When the taxi gets within `SCENARIO_TRIGGER_DISTANCE` of `scenario_stop`,
    `_drive()` calls `_start_scenario()`, which sets `ScenarioState.APPROACH`
-   and runs `_begin_minigame(true)` — a **forced** minigame (`shift_forced`).
+   and prompts `PULSA Q` (if a downshift minigame is already active it is
+   reuses it as forced with target gear 1, and resolves at once if already in
+   gear 1). Pressing Q starts `_begin_minigame(true, -1, 1)` — a **forced**
+   minigame (`shift_forced`).
    If the taxi reaches `SCENARIO_SAFE_DISTANCE` from the stop still in
-   `gear > 1`, `_check_scenario_distance()` fails the scenario at once: the
-   downshift must be completed before that safe distance, never waited for
-   while stopped.
+   `gear > 1`, `_check_scenario_distance()` fails the scenario immediately
+   (`FAIL_SCENARIO`): the downshift must be done before that safe line, never
+   waited for while stopped.
 3. `_update_scenario()` drives through the remaining waypoints with
    `TaxiCar.drive_to()`, stops exactly on `scenario_stop`, then enters
    `ScenarioState.WAITING`: the pedestrian starts crossing and `scenario_timer`

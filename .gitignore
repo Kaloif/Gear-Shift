@@ -2,3 +2,4 @@
 *.tmp
 *.bak
 opencode.json
+.agents/plugins/shift-taxi/mcp_config.json
